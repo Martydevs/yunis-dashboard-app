@@ -32,6 +32,17 @@ The system SHALL distinguish clients, administrators, and accountants and check 
 - **WHEN** a client submits a role change for themselves
 - **THEN** the server rejects it
 
+### Requirement: Preserve administrator access
+Once the first administrator exists, the system SHALL atomically reject any role change that would leave no administrator, including concurrent role changes. The system SHALL provide a documented server-side recovery command restricted to deployment operators that grants the administrator role to an existing verified account without requiring an active administrator session.
+
+#### Scenario: Concurrent administrator demotions
+- **WHEN** two concurrent role changes would each demote a different one of the only two administrators
+- **THEN** at most one demotion succeeds and at least one administrator remains
+
+#### Scenario: Recover access without an administrator session
+- **WHEN** a deployment operator runs the recovery command for an existing verified account
+- **THEN** the account can sign in through email OTP and exercise administrator permissions
+
 ### Requirement: Sign out
 The system SHALL allow signed-in users to end their session.
 
