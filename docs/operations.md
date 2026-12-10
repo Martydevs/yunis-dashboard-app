@@ -1,0 +1,196 @@
+# Yunis Nails — operations guide
+
+Everything an operator needs to configure, deploy and maintain the app. UI copy is Spanish;
+this document is for operators and developers.
+
+## 1. Providers and credentials
+
+| Provider | Used for | Where to get it |
+| --- | --- | --- |
+| **Neon Postgres** | All application data (`public` schema) | Neon Console → Connect, or `neon env pull` |
+| **Neon Managed Better Auth** | Users, sessions, email OTP (`neon_auth` schema, managed by Neon) | Neon Console → Project → Branch → Auth |
+| **Neon Object Storage** | Design images (private, S3-compatible) | Branch storage endpoint + a credential with `storage:read` and `storage:write` |
+| **Resend** *(optional)* | Branded Spanish OTP emails via the `send.otp` webhook | resend.com → API keys + a verified sending domain |
+
+Without the webhook, Neon delivers OTP codes with its built-in email provider (Neon template).
+
+### Environment variables
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `NUXT_DATABASE_URL` | yes | Pooled connection string, `sslmode=require` (the app pins `verify-full`). |
+| `NUXT_DATABASE_POOL_MAX` | no | Max connections per server instance (default 10). |
+| `NUXT_AUTH_URL` | yes | Branch Managed Better Auth URL (`https://ep-…neonauth…/neondb/auth`). |
+| `NUXT_AUTH_COOKIE_SECRET` | yes | 32+ random chars (`openssl rand -base64 32`). Signs the session-data cookie minted by the app's auth proxy. Rotating it signs everyone out at their next request. |
+| `NUXT_AUTH_SESSION_TTL` | no | Seconds (10–300, default 60) a signed session-data cookie is trusted before re-validating with Neon Auth. |
+| `NUXT_AWS_ENDPOINT_URL_S3` | yes | Branch storage endpoint. |
+| `NUXT_AWS_REGION` | yes | e.g. `us-east-2`. |
+| `NUXT_AWS_ACCESS_KEY_ID` / `NUXT_AWS_SECRET_ACCESS_KEY` | yes | Storage credential (`token_id` / `s3_secret_access_key`). |
+| `NUXT_BUCKET` | yes | **Private** bucket. Uploads are refused if the bucket allows anonymous reads. |
+| `NUXT_RESEND_API_KEY`, `NUXT_EMAIL_FROM` | only with webhook | `EMAIL_FROM` like `Yunis Nails <no-reply@your-domain>`. |
+
+Check them with `bun run env:check`. In production the server refuses to start if a required
+group is missing or invalid.
+
+Local files: `.env` (main branch) and `.env.development` (dev branch). `bun run dev`, Bun scripts
+and DB tests use `.env.development`.
+
+## 2. Neon Managed Better Auth settings (Console → Settings → Better Auth)
+
+1. **Application name:** `Yunis Nails`.
+2. **Sign-up and sign-in with Email:** enabled (prerequisite for Email OTP), sign-up allowed.
+   New accounts are always *clients*; roles live in the app's `user_roles` table.
+3. **Email OTP:** enabled. Neon defaults: 6-digit codes, **5-minute expiry**, single use, limited
+   attempts (`TOO_MANY_ATTEMPTS`). The app UI does not hard-code the expiry.
+4. **Social providers:** disable the shared Google provider (development-only; the app does not offer it).
+5. **Trusted domains:** add the production origin (e.g. `https://citas.yunisnails.mx`). `localhost` is allowed for development.
+
+The app only exposes these upstream endpoints through `/api/auth/*`: `email-otp/send-verification-otp`
+(type `sign-in` only), `sign-in/email-otp`, `get-session`, `sign-out`. Everything else returns 404.
+Before forwarding a code request, the proxy also limits each email address to **5 code requests
+per 15 minutes**, on top of Neon's per-IP rate limits.
+
+### Optional: branded Spanish OTP emails via webhook
+
+1. Deploy the app on a public HTTPS hostname.
+2. Neon Console → Settings → Better Auth → Webhooks: enable, URL
+   `https://<your-domain>/api/webhooks/neon-auth`, events: **`send.otp`** only, timeout 5–10 s.
+3. Set `NUXT_RESEND_API_KEY` and `NUXT_EMAIL_FROM` (domain verified in Resend).
+
+The endpoint verifies Neon's Ed25519 signature against the branch JWKS, rejects stale timestamps
+(> 5 min), deduplicates retries by event id and returns 502 on delivery failure. Neon then
+retries and finally reports the failure to the sign-in request, so the user sees an error.
+Webhook URLs must be public HTTPS, so localhost can't receive them; development uses Neon's
+default email.
+
+## 3. Database migrations
+
+```bash
+bun run db:migrate   # applies server/db/migrations/*.sql in order; idempotent
+```
+
+- Each file runs in its own transaction and is recorded in `schema_migrations`. A Postgres
+  advisory lock prevents concurrent runners.
+- Run once per release **before** starting the new server.
+- Add new migrations as `000N_description.sql`; never edit an applied file.
+- The app never writes to `neon_auth`; Neon manages and upgrades that schema.
+
+## 4. First administrator and recovery
+
+There is no public way to obtain a staff role.
+
+**First administrator** (only while no administrator exists):
+
+1. The person signs in once at `/entrar` with their email code, which creates the account as a client.
+2. An operator with the deployment's database credentials runs:
+   ```bash
+   bun run admin:bootstrap persona@ejemplo.com
+   ```
+   It refuses if any administrator already exists.
+
+**Recovery** (e.g. every administrator lost access or was demoted by mistake):
+
+```bash
+bun run admin:recover persona@ejemplo.com
+```
+
+This grants administrator to an existing account whose email is verified (they have signed in
+with a code at least once), without needing an administrator session. Access to the command is
+restricted by needing the deployment's `NUXT_DATABASE_URL`. Run it from a trusted operator
+machine and keep a record of who ran it and when.
+
+**Role management in the app:** `/panel/usuarios` (administrators only). Changes take effect
+on the user's next request. The server rejects atomically any change that would leave no
+administrator, even when changes run concurrently.
+
+Roles:
+
+| Role | Access |
+| --- | --- |
+| Administrador | Everything: appointments, calendar, salon settings, designs, sales, users |
+| Contador | Sales only |
+| Cliente | Request appointments and see their own |
+
+## 5. Salon settings (`/panel/ajustes`)
+
+- **Timezone** (default `America/Monterrey`): every instant is stored in UTC and displayed in
+  this timezone, never the browser's. DST-aware.
+- **Currency** (default `MXN`): default for new sales. Amounts are stored as exact integer
+  minor units.
+- **Appointment duration** (default 60 min): length of client requests and the slot grid.
+- **Booking horizon** (default 60 days): how far ahead clients may request.
+- **Weekly hours:** one or more local intervals per weekday. A day without intervals is closed.
+  The seed data has **no hours**, so set them before opening online booking.
+- **Closures:** date/time ranges when the salon is closed.
+
+Changing hours or adding closures **never** moves or cancels existing appointments. Confirmed
+appointments that now fall outside hours stay confirmed until staff reschedule or cancel them.
+Pending requests are revalidated when staff try to confirm them.
+
+## 6. Design images
+
+- Stored as **private** objects under `designs/` in `NUXT_BUCKET`. Metadata lives in Postgres.
+- Uploads: administrators only. JPG, PNG or WebP (checked by file content), max 5 MB.
+- Public images are served only through `/api/catalog/images/<id>`. Each request checks the
+  design is currently published, and responses carry `Cache-Control: no-store`. Do not put a
+  CDN cache in front of `/api/catalog/*` or `/catalogo`; their responses must stay uncached.
+- `bun run storage:check` verifies the bucket denies anonymous reads.
+
+### Image cleanup
+
+A failed upload removes its object immediately, and a replaced image is deleted after the new
+one is saved. If a deletion fails (e.g. a storage outage), the object becomes an orphan:
+
+```bash
+bun run storage:cleanup --dry-run   # list orphans older than 1 hour
+bun run storage:cleanup             # delete them
+```
+
+Schedule it daily (cron or your platform's scheduled jobs).
+
+## 7. Deployment
+
+```bash
+bun install --frozen-lockfile
+bun run build                 # → .output/
+bun run db:migrate            # against production NUXT_DATABASE_URL
+node .output/server/index.mjs # PORT/HOST from the platform
+```
+
+- Serve over **HTTPS**: Neon Auth session cookies are `Secure` (`__Secure-` prefix).
+- Add the public origin to Neon Auth trusted domains (section 2).
+- Never deploy `.output-e2e/`. It is a test-only build with an identity-injection plugin.
+- Health check: `GET /api/salon` (public, read-only).
+
+## 8. Testing
+
+| Command | What it covers | Needs |
+| --- | --- | --- |
+| `bun run test:unit` | Scheduling and DST, money parsing, image validation, webhook signatures | nothing |
+| `bun run test:db` | Roles and last-admin concurrency, recovery, OTP throttle, scheduling rules and concurrent confirmations, sales audit, storage and publication | `.env.development` (dev branch). Each run uses a throwaway schema and removes its test users. |
+| `bun run test:e2e` | HTTP authorization matrix, end-to-end flows, phone/tablet/desktop in both themes with axe WCAG 2.1 AA checks, deferred calendar loading | `.env.development`, Playwright Chromium (`bunx playwright install chromium`) |
+
+E2E builds the app with `YUNIS_TEST_AUTH=1` into `.output-e2e/`. That build includes a plugin
+that accepts a test identity cookie guarded by a per-run random secret, because the real email
+OTP cannot be read by automated tests (Neon stores codes hashed). Real OTP sign-in is verified
+manually (section 9).
+
+## 9. Manual verification checklist (real email OTP)
+
+1. `/entrar` → enter a real mailbox → the code arrives (Neon email, or the branded email if
+   the webhook is configured).
+2. A wrong code shows "El código no es válido…".
+3. The correct code signs you in.
+4. Submitting the same code again (e.g. a second browser) is rejected: codes are single use.
+5. A code older than 5 minutes is rejected as expired.
+6. "Cerrar sesión" signs you out, and `/mis-citas` then redirects to `/entrar`.
+
+## 10. Known constraints
+
+- **Calendar:** SVAR Vue Calendar 2.7.1 free edition (MIT). It has no timezone support, so the
+  app converts UTC to salon wall-clock time itself; see `docs/calendar-preflight.md`. It loads
+  client-side as a separate lazy chunk, with a server-rendered fallback and an accessible list
+  view of upcoming appointments.
+- **Auth toolkit:** `@neon/auth/server` is beta and pinned to `0.8.2`. Review its changelog
+  before upgrading.
+- **Payments:** sales are manual records only. No payment, card or bank data is processed or stored.
