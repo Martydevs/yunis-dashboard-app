@@ -1,75 +1,41 @@
-# Nuxt Minimal Starter
+# Yunis Nails — panel y catálogo
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Nuxt 4 app for the Yunis Nails salon: appointments, manual sales, a public design catalog and
+email-OTP accounts. UI copy is Spanish; this README is for operators and developers.
 
-## Setup
+## Stack
 
-Make sure to install dependencies:
+- Nuxt 4 (SSR) + Tailwind CSS 4 + daisyUI 5, Montserrat (Nuxt Fonts), Lucide (Nuxt Icon)
+- Neon Postgres (`pg`), SQL migrations in `server/db/migrations`
+- Neon Managed Better Auth (email OTP) through a same-origin proxy at `/api/auth/*`
+- Neon Object Storage (S3-compatible, private bucket) for design images
+- SVAR Vue Calendar 2.7.1 (MIT) for the staff calendar — see `docs/calendar-preflight.md`
+
+## Requirements
+
+- Bun ≥ 1.4 and Node ≥ 22.12 (the production server runs on Node)
+- A Neon project in a region with Managed Better Auth and Object Storage (e.g. `aws-us-east-2`)
+
+## Local setup
 
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
 bun install
+cp .env.example .env      # or `neon env pull`, then add NUXT_AUTH_COOKIE_SECRET
+bun run env:check         # validates provider variables
+bun run db:migrate        # applies server/db/migrations/*.sql (idempotent, advisory-locked)
+bun run dev               # http://localhost:3000
 ```
 
-## Development Server
+`bun run env:check` and server start-up report every missing or invalid variable. In production
+the server refuses to start with incomplete configuration; nothing is simulated.
 
-Start the development server on `http://localhost:3000`:
+## Deployment (summary)
 
-```bash
-# npm
-npm run dev
+1. Set the variables from `.env.example` on the host (never commit `.env`).
+2. `bun install --frozen-lockfile && bun run build`
+3. `bun run db:migrate` against the production database (once per release, before start).
+4. Start `node .output/server/index.mjs` behind HTTPS and add the public origin to Neon Auth
+   trusted domains.
 
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+Full operations guide (Neon Auth settings, OTP email webhook, first admin, recovery, salon
+settings, image cleanup): [`docs/operations.md`](docs/operations.md).

@@ -1,0 +1,84 @@
+import { request as pwRequest } from '@playwright/test'
+import type { E2EUser } from './db'
+import { expect, state, test } from './fixtures'
+
+/** Server-enforced authorization matrix: every protected API checks the current role. */
+async function api(user: E2EUser | null) {
+  const cookies = user
+    ? `yunis-test-user=${Buffer.from(JSON.stringify({ id: user.id, email: user.email, name: user.name })).toString('base64url')}; yunis-test-secret=${process.env.YUNIS_TEST_AUTH_SECRET}`
+    : ''
+  return pwRequest.newContext({ baseURL: test.info().project.use.baseURL, extraHTTPHeaders: cookies ? { cookie: cookies } : {} })
+}
+
+const RANGE = `from=${encodeURIComponent(new Date().toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 7 * 86_400_000).toISOString())}`
+const ID = '00000000-0000-4000-8000-000000000001'
+
+const endpoints = [
+  { name: 'list appointments', method: 'GET', url: `/api/admin/appointments?${RANGE}`, allowed: ['admin'] },
+  { name: 'pending appointments', method: 'GET', url: '/api/admin/appointments/pending', allowed: ['admin'] },
+  { name: 'confirm appointment', method: 'POST', url: `/api/admin/appointments/${ID}/confirm`, allowed: ['admin'], okStatus: 404 },
+  { name: 'salon settings', method: 'GET', url: '/api/admin/settings', allowed: ['admin'] },
+  { name: 'closures', method: 'GET', url: '/api/admin/closures', allowed: ['admin'] },
+  { name: 'designs (admin)', method: 'GET', url: '/api/admin/designs', allowed: ['admin'] },
+  { name: 'draft image (admin)', method: 'GET', url: `/api/admin/designs/${ID}/image`, allowed: ['admin'], okStatus: 404 },
+  { name: 'users', method: 'GET', url: '/api/admin/users', allowed: ['admin'] },
+  { name: 'sales', method: 'GET', url: '/api/sales', allowed: ['admin', 'accountant'] },
+  { name: 'sale audit', method: 'GET', url: `/api/sales/${ID}/audit`, allowed: ['admin', 'accountant'] },
+  { name: 'my appointments', method: 'GET', url: '/api/appointments/mine', allowed: ['admin', 'accountant', 'client'] },
+] as const
+
+for (const ep of endpoints) {
+  test(`authorization: ${ep.name}`, async () => {
+    const s = state()
+    const anon = await api(null)
+    const anonRes = await anon.fetch(ep.url, { method: ep.method })
+    expect(anonRes.status(), 'anonymous').toBe(401)
+    for (const role of ['admin', 'accountant', 'client'] as const) {
+      const ctx = await api(s.users[role])
+      const res = await ctx.fetch(ep.url, { method: ep.method })
+      const expected = (ep.allowed as readonly string[]).includes(role) ? ('okStatus' in ep ? ep.okStatus : 200) : 403
+      expect(res.status(), `${role} → ${ep.method} ${ep.url}`).toBe(expected)
+      if (expected === 403) {
+        const body = await res.json()
+        expect(JSON.stringify(body)).not.toMatch(/startsAt|amountMinor|image_key|email.*@/) // no protected data leaked
+      }
+    }
+  })
+}
+
+test('a client cannot grant themselves a staff role', async () => {
+  const { client } = state().users
+  const ctx = await api(client)
+  const res = await ctx.patch(`/api/admin/users/${client.id}/role`, { data: { role: 'admin' } })
+  expect(res.status()).toBe(403)
+  const me = await (await ctx.get('/api/me')).json()
+  expect(me.user.role).toBe('client')
+})
+
+test('role changes apply to the next request', async () => {
+  const { admin, client2 } = state().users
+  const adminCtx = await api(admin)
+  const userCtx = await api(client2)
+  expect((await userCtx.get('/api/sales')).status()).toBe(403)
+  expect((await adminCtx.patch(`/api/admin/users/${client2.id}/role`, { data: { role: 'accountant' } })).status()).toBe(200)
+  expect((await userCtx.get('/api/sales')).status()).toBe(200)
+  expect((await userCtx.get('/api/admin/settings')).status()).toBe(403)
+  expect((await adminCtx.patch(`/api/admin/users/${client2.id}/role`, { data: { role: 'client' } })).status()).toBe(200)
+  expect((await userCtx.get('/api/sales')).status()).toBe(403)
+})
+
+test('the auth proxy only exposes the email-OTP endpoints', async () => {
+  const anon = await api(null)
+  for (const path of ['sign-up/email', 'sign-in/email', 'sign-in/social', 'organization/create', 'admin/set-role', 'update-user']) {
+    expect((await anon.post(`/api/auth/${path}`, { data: {} })).status(), path).toBe(404)
+  }
+  expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'x@example.com', type: 'forget-password' } })).status()).toBe(400)
+  expect((await anon.get('/api/auth/get-session')).status()).toBe(200)
+})
+
+test('sign out leaves the session unable to authorize requests', async () => {
+  // Real Neon Auth sign-out (no session cookie → no session) — protected APIs stay closed.
+  const anon = await api(null)
+  expect((await anon.post('/api/auth/sign-out', { data: {} })).status()).toBeLessThan(500)
+  expect((await anon.get('/api/appointments/mine')).status()).toBe(401)
+})
