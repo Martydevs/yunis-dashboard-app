@@ -7,17 +7,18 @@ useSeoMeta({ title: 'Ventas', robots: 'noindex' })
 
 type SalesPage = Paged<SaleDto> & { totals: { currency: string, totalMinor: number, count: number }[] }
 
-const { data: salon } = await useSalon()
-const tz = computed(() => salon.value?.timezone ?? 'America/Monterrey')
-const currency = computed(() => salon.value?.currency ?? 'MXN')
-const todayKey = computed(() => isoToSalonInput(new Date().toISOString(), tz.value).slice(0, 10))
-
 const filters = reactive({ from: '', to: '', status: 'all' as 'all' | 'active' | 'void' })
 const applied = ref({ ...filters })
 const page = ref(1)
-const { data, status, error, refresh } = await useFetch<SalesPage>('/api/sales', {
-  query: computed(() => ({ ...Object.fromEntries(Object.entries(applied.value).filter(([, v]) => v)), page: page.value })),
-})
+const [{ data: salon }, { data, status, error, refresh }] = await Promise.all([
+  useSalon(),
+  useFetch<SalesPage>('/api/sales', {
+    query: computed(() => ({ ...Object.fromEntries(Object.entries(applied.value).filter(([, v]) => v)), page: page.value })),
+  }),
+])
+const tz = computed(() => salon.value?.timezone ?? 'America/Monterrey')
+const currency = computed(() => salon.value?.currency ?? 'MXN')
+const todayKey = computed(() => isoToSalonInput(new Date().toISOString(), tz.value).slice(0, 10))
 const totalPages = computed(() => (data.value ? Math.max(1, Math.ceil(data.value.total / data.value.pageSize)) : 1))
 
 function applyFilters() {
@@ -150,7 +151,7 @@ async function confirmVoid() {
         No hay ventas para estos filtros.
       </p>
       <ul v-else class="flex flex-col gap-2">
-        <li v-for="s in data.items" :key="s.id" :class="['surface-panel flex flex-col gap-2 p-3 sm:flex-row sm:items-center', s.status === 'void' && 'opacity-70']">
+        <li v-for="s in data.items" :key="s.id" :class="['surface-panel flex flex-col gap-2 p-3 sm:flex-row sm:items-center', s.status === 'void' && 'bg-base-200/70']">
           <div class="flex-1">
             <p class="flex flex-wrap items-center gap-2">
               <span :class="['numeric-value text-lg', s.status === 'void' && 'line-through']">{{ formatMinor(s.amountMinor, s.currency) }}</span>

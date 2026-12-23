@@ -4,8 +4,10 @@ import type { AppointmentDto } from '#shared/types'
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Mis citas', robots: 'noindex' })
 
-const { data, status, error, refresh } = await useFetch<{ items: AppointmentDto[] }>('/api/appointments/mine')
-const { data: salon } = await useSalon()
+const [{ data, status, error, refresh }, { data: salon }] = await Promise.all([
+  useFetch<{ items: AppointmentDto[] }>('/api/appointments/mine'),
+  useSalon(),
+])
 const tz = computed(() => salon.value?.timezone ?? 'America/Monterrey')
 const now = Date.now()
 const upcoming = computed(() => (data.value?.items ?? []).filter(a => new Date(a.endsAt).getTime() >= now).reverse())

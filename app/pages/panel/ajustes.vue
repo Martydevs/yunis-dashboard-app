@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { SalonPublicDto } from '#shared/types'
+import type { ClosureDto, SalonPublicDto } from '#shared/types'
 
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
 useSeoMeta({ title: 'Ajustes del salón', robots: 'noindex' })
 
-const { data, error, refresh } = await useFetch<SalonPublicDto>('/api/admin/settings', { key: 'admin-settings' })
+const [{ data, error, refresh }] = await Promise.all([
+  useFetch<SalonPublicDto>('/api/admin/settings', { key: 'admin-settings' }),
+  useFetch<{ items: ClosureDto[] }>('/api/admin/closures', { key: 'admin-closures' }),
+])
 const { refresh: refreshSalon } = useSalon()
 
 async function onSaved() {

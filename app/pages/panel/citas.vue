@@ -2,10 +2,10 @@
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
 useSeoMeta({ title: 'Citas', robots: 'noindex' })
 
-const { data: salon } = await useSalon()
+const salonFetch = useSalon()
 const staff = useStaffAppointments()
 const { list, pending, feedback, busy } = staff
-await Promise.all([list, pending])
+const [{ data: salon }] = await Promise.all([salonFetch, list, pending])
 
 const tz = computed(() => salon.value?.timezone ?? 'America/Monterrey')
 const hourBounds = computed(() => {
@@ -103,25 +103,27 @@ const upcomingList = computed(() => all.value
           Reintentar
         </button>
       </div>
-      <ClientOnly v-else>
-        <LazyAppointmentsStaffCalendar
-          :appointments="all"
-          :timezone="tz"
-          :date="today"
-          :start-hour="hourBounds.start"
-          :end-hour="hourBounds.end"
-          :slot-minutes="salon?.appointmentMinutes ?? 60"
-          @select="openDetail"
-          @create="openCreate"
-          @move="onMove"
-          @range="staff.showRange"
-        />
-        <template #fallback>
-          <div class="flex h-[520px] items-center justify-center gap-2" role="status">
-            <span class="loading loading-spinner" aria-hidden="true" />Cargando calendario…
-          </div>
-        </template>
-      </ClientOnly>
+      <div v-else class="h-[70vh] min-h-[520px]">
+        <ClientOnly>
+          <LazyAppointmentsStaffCalendar
+            :appointments="all"
+            :timezone="tz"
+            :date="today"
+            :start-hour="hourBounds.start"
+            :end-hour="hourBounds.end"
+            :slot-minutes="salon?.appointmentMinutes ?? 60"
+            @select="openDetail"
+            @create="openCreate"
+            @move="onMove"
+            @range="staff.showRange"
+          />
+          <template #fallback>
+            <div class="flex h-full items-center justify-center gap-2" role="status">
+              <span class="loading loading-spinner" aria-hidden="true" />Cargando calendario…
+            </div>
+          </template>
+        </ClientOnly>
+      </div>
     </section>
 
     <section class="surface-panel p-4" aria-labelledby="lista-titulo">

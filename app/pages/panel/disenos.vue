@@ -80,7 +80,7 @@ async function togglePublished(d: DesignDto) {
     <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <li v-for="d in data.items" :key="d.id" class="card surface-panel overflow-hidden">
         <figure class="aspect-[4/3] bg-base-200">
-          <img :src="d.imageUrl" :alt="d.imageAlt" class="size-full object-cover" loading="lazy">
+          <img :src="d.imageUrl" :alt="d.imageAlt" class="size-full object-cover" loading="lazy" decoding="async" width="400" height="300">
         </figure>
         <div class="card-body gap-2 p-4">
           <div class="flex items-start justify-between gap-2">
