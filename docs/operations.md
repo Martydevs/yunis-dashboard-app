@@ -108,6 +108,19 @@ machine and keep a record of who ran it and when.
 on the user's next request. The server rejects atomically any change that would leave no
 administrator, even when changes run concurrently.
 
+**Password assignment in the app:** From `/panel/usuarios`, administrators can click
+**Asignar contraseña** to assign or replace a user's password (for example, to enable
+email-and-password sign-in for an existing OTP-only account). Requests go through the
+server-guarded endpoint `POST /api/admin/users/[id]/password` (never through the public
+`/api/auth/admin/*` proxy, which stays `404`) and delegate hashing/storage to Neon Managed
+Better Auth (`admin.setUserPassword`).
+
+> **Neon Auth admin-role prerequisite:** Neon Managed Better Auth verifies its own `admin` role
+> when `admin.setUserPassword` is called. In addition to holding `admin` in `public.user_roles`,
+> the acting administrator MUST also have the `admin` role assigned in Neon Console
+> (**Project → Branch → Auth → Users → set role to `admin`**). Without it, `POST /api/admin/users/[id]/password`
+> returns `403` with a Spanish explanation.
+
 Roles:
 
 | Role | Access |
@@ -193,6 +206,10 @@ manually (section 9).
 5. A wrong code shows "El código no es válido…"; the correct code signs you in.
 6. Submitting the same code again (e.g. a second browser) is rejected: codes are single use.
 7. A code older than 5 minutes is rejected as expired.
+8. **Admin password assignment:** Signed in as an administrator who also holds the `admin` role in
+   Neon Auth, open `/panel/usuarios`, click **Asignar contraseña** for an existing OTP-only user,
+   save a password (8–128 characters), confirm the success status message, sign out, and sign in as
+   that user on `/entrar` with email and password (email OTP remains available).
 
 ## 10. Known constraints
 

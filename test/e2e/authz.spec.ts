@@ -22,6 +22,7 @@ const endpoints = [
   { name: 'designs (admin)', method: 'GET', url: '/api/admin/designs', allowed: ['admin'] },
   { name: 'draft image (admin)', method: 'GET', url: `/api/admin/designs/${ID}/image`, allowed: ['admin'], okStatus: 404 },
   { name: 'users', method: 'GET', url: '/api/admin/users', allowed: ['admin'] },
+  { name: 'assign user password', method: 'POST', url: `/api/admin/users/${ID}/password`, allowed: ['admin'], okStatus: 422 },
   { name: 'sales', method: 'GET', url: '/api/sales', allowed: ['admin', 'accountant'] },
   { name: 'sale audit', method: 'GET', url: `/api/sales/${ID}/audit`, allowed: ['admin', 'accountant'] },
   { name: 'my appointments', method: 'GET', url: '/api/appointments/mine', allowed: ['admin', 'accountant', 'client'] },
@@ -69,7 +70,7 @@ test('role changes apply to the next request', async () => {
 
 test('the auth proxy only exposes the approved auth endpoints', async () => {
   const anon = await api(null)
-  for (const path of ['sign-in/social', 'organization/create', 'admin/set-role', 'update-user']) {
+  for (const path of ['sign-in/social', 'organization/create', 'admin/set-role', 'admin/set-user-password', 'update-user']) {
     expect((await anon.post(`/api/auth/${path}`, { data: {} })).status(), path).toBe(404)
   }
   for (const path of ['sign-in/email', 'sign-up/email']) {
@@ -81,6 +82,48 @@ test('the auth proxy only exposes the approved auth endpoints', async () => {
   expect((await anon.post('/api/auth/sign-up/email', { data: { email: 'x@example.com', password: 'password123', name: 'a'.repeat(121) } })).status(), 'long name').toBe(400)
   expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'x@example.com', type: 'forget-password' } })).status()).toBe(400)
   expect((await anon.get('/api/auth/get-session')).status()).toBe(200)
+})
+
+test('admin password endpoint enforces role, validates input, checks user existence, and sets no-store', async () => {
+  const { admin, accountant, client } = state().users
+  const validPassword = 'ClaveSegura123!'
+
+  const anonRes = await (await api(null)).post(`/api/admin/users/${client.id}/password`, { data: { newPassword: validPassword } })
+  expect(anonRes.status()).toBe(401)
+  expect(anonRes.headers()['cache-control']).toContain('no-store')
+
+  for (const [label, user] of [['client', client], ['accountant', accountant]] as const) {
+    const res = await (await api(user)).post(`/api/admin/users/${client.id}/password`, { data: { newPassword: validPassword } })
+    expect(res.status(), label).toBe(403)
+    expect(res.headers()['cache-control']).toContain('no-store')
+    const text = await res.text()
+    expect(text).not.toContain(validPassword)
+    expect(text).not.toMatch(/email.*@/)
+  }
+
+  const adminCtx = await api(admin)
+
+  const shortRes = await adminCtx.post(`/api/admin/users/${client.id}/password`, { data: { newPassword: '1234567' } })
+  expect(shortRes.status()).toBe(422)
+  expect(shortRes.headers()['cache-control']).toContain('no-store')
+  const shortBody = await shortRes.text()
+  expect(shortBody).toContain('al menos 8 caracteres')
+  expect(shortBody).not.toContain('1234567')
+
+  const longPassword = 'a'.repeat(129)
+  const longRes = await adminCtx.post(`/api/admin/users/${client.id}/password`, { data: { newPassword: longPassword } })
+  expect(longRes.status()).toBe(422)
+  expect(longRes.headers()['cache-control']).toContain('no-store')
+  const longBody = await longRes.text()
+  expect(longBody).toContain('128 caracteres')
+  expect(longBody).not.toContain(longPassword)
+
+  const missingRes = await adminCtx.post(`/api/admin/users/${ID}/password`, { data: { newPassword: validPassword } })
+  expect(missingRes.status()).toBe(404)
+  expect(missingRes.headers()['cache-control']).toContain('no-store')
+  const missingBody = await missingRes.text()
+  expect(missingBody).toContain('El usuario no existe.')
+  expect(missingBody).not.toContain(validPassword)
 })
 
 test('sign out leaves the session unable to authorize requests', async () => {

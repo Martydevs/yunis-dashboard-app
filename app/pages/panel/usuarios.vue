@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
+import { KeyRound, Search } from '@lucide/vue'
 import { ROLE_LABELS, ROLES, type Role } from '#shared/roles'
 
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
@@ -17,12 +17,23 @@ const { data, status, error, refresh } = await useFetch<UserPage>('/api/admin/us
 const totalPages = computed(() => (data.value ? Math.max(1, Math.ceil(data.value.total / data.value.pageSize)) : 1))
 
 const { user: me, refresh: refreshMe } = useCurrentUser()
-const savingId = ref<string | null>(null)
+const savingId = shallowRef<string | null>(null)
 const message = ref<{ kind: 'success' | 'error', text: string } | null>(null)
+const passwordTarget = shallowRef<Pick<UserRow, 'id' | 'email'> | null>(null)
+const passwordDialogOpen = shallowRef(false)
 
 function applySearch() {
   page.value = 1
   appliedSearch.value = search.value.trim()
+}
+
+function openPasswordDialog(row: UserRow) {
+  passwordTarget.value = { id: row.id, email: row.email }
+  passwordDialogOpen.value = true
+}
+
+function onPasswordAssigned(email: string) {
+  message.value = { kind: 'success', text: `Contraseña actualizada para ${email}. Ya puede iniciar sesión con correo y contraseña.` }
 }
 
 async function changeRole(row: UserRow, role: Role) {
@@ -98,6 +109,9 @@ async function changeRole(row: UserRow, role: Role) {
             <th scope="col">
               Rol
             </th>
+            <th scope="col">
+              Acciones
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -123,10 +137,27 @@ async function changeRole(row: UserRow, role: Role) {
                 </option>
               </select>
             </td>
+            <td>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm whitespace-nowrap"
+                :aria-label="`Asignar contraseña a ${row.email}`"
+                @click="openPasswordDialog(row)"
+              >
+                <KeyRound aria-hidden="true" class="size-4" />
+                Asignar contraseña
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <UsersAssignPasswordDialog
+      v-model:open="passwordDialogOpen"
+      :user="passwordTarget"
+      @assigned="onPasswordAssigned"
+    />
 
     <nav v-if="data && totalPages > 1" class="join self-center" aria-label="Paginación de usuarios">
       <button type="button" class="join-item btn" :disabled="page <= 1" @click="page--">

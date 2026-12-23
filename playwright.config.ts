@@ -52,7 +52,7 @@ export default defineConfig({
     launchOptions: CHROMIUM_EXECUTABLE ? { executablePath: CHROMIUM_EXECUTABLE } : undefined,
   },
   projects: [
-    { name: 'flows', testMatch: /flows\.spec\.ts|authz\.spec\.ts|auth-ui\.spec\.ts|catalog\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'flows', testMatch: /flows\.spec\.ts|authz\.spec\.ts|auth-ui\.spec\.ts|users-password\.spec\.ts|catalog\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Pixel 7'] } },
     { name: 'tablet', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 } } },
     { name: 'desktop', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
