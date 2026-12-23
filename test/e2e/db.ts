@@ -4,9 +4,9 @@ import pg from 'pg'
 
 /** Direct DB access for e2e setup/teardown on the Neon dev branch. */
 export function e2ePool() {
-  const env = existsSync('.env.development') ? parse(readFileSync('.env.development')) : {}
+  const env = existsSync('.env') ? parse(readFileSync('.env')) : {}
   const raw = env.NUXT_DATABASE_URL ?? process.env.NUXT_DATABASE_URL
-  if (!raw) throw new Error('NUXT_DATABASE_URL missing (.env.development)')
+  if (!raw) throw new Error('NUXT_DATABASE_URL missing (.env)')
   const u = new URL(raw)
   u.searchParams.set('sslmode', 'verify-full')
   return new pg.Pool({ connectionString: u.toString(), max: 2 })

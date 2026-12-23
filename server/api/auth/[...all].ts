@@ -4,21 +4,46 @@ import { consumeOtpSend } from '../../lib/otp-throttle'
 
 /**
  * Same-origin proxy to Neon Managed Better Auth.
- * Only the endpoints the app uses are forwarded; everything else (password sign-up/in,
- * social login, organizations, admin, …) is rejected at this boundary.
+ * Only the endpoints the app uses are forwarded; everything else (social login,
+ * organizations, admin, password reset, user updates, …) is rejected at this boundary.
  */
 const ALLOWED: Record<string, readonly string[]> = {
+  'sign-in/email': ['POST'],
+  'sign-up/email': ['POST'],
   'email-otp/send-verification-otp': ['POST'],
   'sign-in/email-otp': ['POST'],
   'get-session': ['GET'],
   'sign-out': ['POST'],
 }
 
-function reject(status: number, message: string) {
-  return new Response(JSON.stringify({ message, code: status === 429 ? 'RATE_LIMITED' : 'NOT_ALLOWED' }), {
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const PASSWORD_MIN_LENGTH = 8
+const PASSWORD_MAX_LENGTH = 128
+const NAME_MAX_LENGTH = 120
+
+function reject(status: number, message: string, code?: string) {
+  const defaultCode = status === 429 ? 'RATE_LIMITED' : status === 400 ? 'INVALID_INPUT' : 'NOT_ALLOWED'
+  return new Response(JSON.stringify({ message, code: code ?? defaultCode }), {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   })
+}
+
+function parseJsonObject(raw: string | undefined): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw || '{}')
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : null
+  }
+  catch {
+    return null
+  }
+}
+
+function normalizeEmail(raw: unknown): string | null {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  return EMAIL_RE.test(email) && email.length <= 254 ? email : null
 }
 
 export default defineEventHandler(async (event) => {
@@ -29,30 +54,70 @@ export default defineEventHandler(async (event) => {
   const settings = authProxySettings()
   const url = getRequestURL(event)
   let body: string | undefined
+  let rewrittenBody = false
 
   if (method !== 'GET' && method !== 'HEAD') {
     body = (await readRawBody(event, 'utf8')) ?? ''
   }
 
+  if (path === 'sign-in/email' || path === 'sign-up/email') {
+    const parsed = parseJsonObject(body)
+    if (!parsed) return reject(400, 'Solicitud inválida.')
+
+    const email = normalizeEmail(parsed.email)
+    if (!email) return reject(400, 'Escribe un correo válido.')
+
+    const password = typeof parsed.password === 'string' ? parsed.password : ''
+    if (!password) {
+      return reject(400, path === 'sign-in/email' ? 'Escribe tu contraseña.' : 'Escribe una contraseña.')
+    }
+
+    if (path === 'sign-up/email') {
+      if (password.length < PASSWORD_MIN_LENGTH) {
+        return reject(400, `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`, 'PASSWORD_TOO_SHORT')
+      }
+      if (password.length > PASSWORD_MAX_LENGTH) {
+        return reject(400, `La contraseña no puede superar ${PASSWORD_MAX_LENGTH} caracteres.`, 'PASSWORD_TOO_LONG')
+      }
+      if (parsed.name !== undefined && parsed.name !== null && typeof parsed.name !== 'string') {
+        return reject(400, 'El nombre no es válido.')
+      }
+      const trimmedName = typeof parsed.name === 'string' ? parsed.name.trim() : ''
+      if (trimmedName.length > NAME_MAX_LENGTH) {
+        return reject(400, `El nombre no puede superar ${NAME_MAX_LENGTH} caracteres.`)
+      }
+      const name = trimmedName || email.split('@')[0]!.slice(0, NAME_MAX_LENGTH)
+      body = JSON.stringify({ email, password, name })
+    }
+    else {
+      body = JSON.stringify({ email, password })
+    }
+    rewrittenBody = true
+  }
+
   if (path === 'email-otp/send-verification-otp') {
-    let parsed: { email?: unknown, type?: unknown } = {}
-    try {
-      parsed = JSON.parse(body || '{}')
-    }
-    catch {
-      return reject(400, 'Solicitud inválida.')
-    }
+    const parsed = parseJsonObject(body)
+    if (!parsed) return reject(400, 'Solicitud inválida.')
     if (parsed.type !== 'sign-in') return reject(400, 'Solo se admite el código de inicio de sesión.')
-    const email = typeof parsed.email === 'string' ? parsed.email.trim().toLowerCase() : ''
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return reject(400, 'Escribe un correo válido.')
+    const email = normalizeEmail(parsed.email)
+    if (!email) return reject(400, 'Escribe un correo válido.')
     if (!(await consumeOtpSend(email))) {
       return reject(429, 'Se solicitaron demasiados códigos para este correo. Intenta de nuevo más tarde.')
     }
   }
 
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(getRequestHeaders(event))) {
+    if (value !== undefined) headers.set(key, value)
+  }
+  if (rewrittenBody) {
+    headers.delete('content-length')
+    headers.set('content-type', 'application/json')
+  }
+
   const request = new Request(url, {
     method,
-    headers: getRequestHeaders(event) as Record<string, string>,
+    headers,
     body: body === undefined ? undefined : body,
   })
 

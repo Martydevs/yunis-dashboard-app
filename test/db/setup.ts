@@ -1,5 +1,5 @@
 /**
- * DB test harness (Neon dev branch from .env.development).
+ * DB test harness (Neon dev branch from .env).
  *
  * Each test file runs in its own throwaway schema: a direct (non-pooled) connection with
  * `search_path=<schema>,public` so all app tables are isolated, while `neon_auth` (users) is
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 
 const base = process.env.NUXT_DATABASE_URL
-if (!base) throw new Error('NUXT_DATABASE_URL missing: DB tests need .env.development (Neon dev branch).')
+if (!base) throw new Error('NUXT_DATABASE_URL missing: DB tests need .env (Neon dev branch).')
 
 export const SCHEMA = `test_${randomUUID().replace(/-/g, '').slice(0, 12)}`
 

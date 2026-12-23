@@ -67,11 +67,18 @@ test('role changes apply to the next request', async () => {
   expect((await userCtx.get('/api/sales')).status()).toBe(403)
 })
 
-test('the auth proxy only exposes the email-OTP endpoints', async () => {
+test('the auth proxy only exposes the approved auth endpoints', async () => {
   const anon = await api(null)
-  for (const path of ['sign-up/email', 'sign-in/email', 'sign-in/social', 'organization/create', 'admin/set-role', 'update-user']) {
+  for (const path of ['sign-in/social', 'organization/create', 'admin/set-role', 'update-user']) {
     expect((await anon.post(`/api/auth/${path}`, { data: {} })).status(), path).toBe(404)
   }
+  for (const path of ['sign-in/email', 'sign-up/email']) {
+    expect((await anon.get(`/api/auth/${path}`)).status(), `GET ${path}`).toBe(404)
+    expect((await anon.post(`/api/auth/${path}`, { data: {} })).status(), `POST ${path} empty`).toBe(400)
+    expect((await anon.post(`/api/auth/${path}`, { data: { email: 'invalido', password: 'password123' } })).status(), `POST ${path} bad email`).toBe(400)
+  }
+  expect((await anon.post('/api/auth/sign-up/email', { data: { email: 'x@example.com', password: 'short' } })).status(), 'short password').toBe(400)
+  expect((await anon.post('/api/auth/sign-up/email', { data: { email: 'x@example.com', password: 'password123', name: 'a'.repeat(121) } })).status(), 'long name').toBe(400)
   expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'x@example.com', type: 'forget-password' } })).status()).toBe(400)
   expect((await anon.get('/api/auth/get-session')).status()).toBe(200)
 })

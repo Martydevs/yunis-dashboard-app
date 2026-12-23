@@ -5,7 +5,7 @@ import { e2ePool, loadState } from './db'
 
 async function deleteObjects(keys: string[]) {
   if (!keys.length) return
-  const env = existsSync('.env.development') ? parse(readFileSync('.env.development')) : {}
+  const env = existsSync('.env') ? parse(readFileSync('.env')) : {}
   const s3 = new S3Client({
     region: env.NUXT_AWS_REGION,
     endpoint: env.NUXT_AWS_ENDPOINT_URL_S3,

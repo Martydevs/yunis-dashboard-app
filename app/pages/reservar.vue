@@ -111,7 +111,7 @@ async function submit() {
           {{ submitError }}
         </p>
         <div v-if="!user" class="alert alert-info alert-soft flex-wrap" role="status">
-          <span>Para enviar tu solicitud necesitas entrar con tu correo.</span>
+          <span>Para enviar tu solicitud necesitas iniciar sesión con tu cuenta.</span>
           <NuxtLink :to="signInLink" class="btn btn-sm btn-primary">
             Entrar para solicitar
           </NuxtLink>

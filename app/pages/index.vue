@@ -34,7 +34,7 @@ useSeoMeta({
         </li>
         <li class="surface-panel flex gap-4 p-5">
           <Mail class="size-6 shrink-0 text-primary" aria-hidden="true" />
-          <div><p class="font-semibold">2. Entra con tu correo</p><p class="text-description">Te enviamos un código, sin contraseñas.</p></div>
+          <div><p class="font-semibold">2. Entra con tu cuenta</p><p class="text-description">Usa tu correo y contraseña, o pide un código por correo.</p></div>
         </li>
         <li class="surface-panel flex gap-4 p-5">
           <CalendarCheck class="size-6 shrink-0 text-primary" aria-hidden="true" />

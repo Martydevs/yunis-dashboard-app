@@ -8,7 +8,7 @@ this document is for operators and developers.
 | Provider | Used for | Where to get it |
 | --- | --- | --- |
 | **Neon Postgres** | All application data (`public` schema) | Neon Console → Connect, or `neon env pull` |
-| **Neon Managed Better Auth** | Users, sessions, email OTP (`neon_auth` schema, managed by Neon) | Neon Console → Project → Branch → Auth |
+| **Neon Managed Better Auth** | Users, sessions, email/password and email OTP (`neon_auth` schema, managed by Neon) | Neon Console → Project → Branch → Auth |
 | **Neon Object Storage** | Design images (private, S3-compatible) | Branch storage endpoint + a credential with `storage:read` and `storage:write` |
 | **Resend** *(optional)* | Branded Spanish OTP emails via the `send.otp` webhook | resend.com → API keys + a verified sending domain |
 
@@ -32,21 +32,24 @@ Without the webhook, Neon delivers OTP codes with its built-in email provider (N
 Check them with `bun run env:check`. In production the server refuses to start if a required
 group is missing or invalid.
 
-Local files: `.env` (main branch) and `.env.development` (dev branch). `bun run dev`, Bun scripts
-and DB tests use `.env.development`.
+Local file: `.env` (dev environment keys, including the Neon dev branch). `bun run dev`, Bun
+scripts, DB tests and E2E tests use `.env`.
 
 ## 2. Neon Managed Better Auth settings (Console → Settings → Better Auth)
 
 1. **Application name:** `Yunis Nails`.
-2. **Sign-up and sign-in with Email:** enabled (prerequisite for Email OTP), sign-up allowed.
+2. **Sign-up and sign-in with Email:** enabled (required for both email/password authentication
+   and Email OTP), sign-up allowed, with password sign-in/sign-up enabled.
    New accounts are always *clients*; roles live in the app's `user_roles` table.
-3. **Email OTP:** enabled. Neon defaults: 6-digit codes, **5-minute expiry**, single use, limited
+3. **Email OTP:** enabled (secondary passwordless option on `/entrar`). Neon defaults: 6-digit codes, **5-minute expiry**, single use, limited
    attempts (`TOO_MANY_ATTEMPTS`). The app UI does not hard-code the expiry.
 4. **Social providers:** disable the shared Google provider (development-only; the app does not offer it).
 5. **Trusted domains:** add the production origin (e.g. `https://citas.yunisnails.mx`). `localhost` is allowed for development.
 
-The app only exposes these upstream endpoints through `/api/auth/*`: `email-otp/send-verification-otp`
-(type `sign-in` only), `sign-in/email-otp`, `get-session`, `sign-out`. Everything else returns 404.
+The app only exposes these six upstream endpoints through `/api/auth/*`: `sign-in/email`,
+`sign-up/email`, `email-otp/send-verification-otp` (type `sign-in` only), `sign-in/email-otp`,
+`get-session`, and `sign-out`. Everything else (social login, organizations, admin, password
+reset, user updates) returns 404.
 Before forwarding a code request, the proxy also limits each email address to **5 code requests
 per 15 minutes**, on top of Neon's per-IP rate limits.
 
@@ -81,7 +84,8 @@ There is no public way to obtain a staff role.
 
 **First administrator** (only while no administrator exists):
 
-1. The person signs in once at `/entrar` with their email code, which creates the account as a client.
+1. The person creates an account and verifies their email at `/entrar` (using email and password
+   or the secondary email-code option), which creates the account as a client.
 2. An operator with the deployment's database credentials runs:
    ```bash
    bun run admin:bootstrap persona@ejemplo.com
@@ -94,8 +98,9 @@ There is no public way to obtain a staff role.
 bun run admin:recover persona@ejemplo.com
 ```
 
-This grants administrator to an existing account whose email is verified (they have signed in
-with a code at least once), without needing an administrator session. Access to the command is
+This grants administrator to an existing account whose email is verified (e.g. via provider
+verification or by signing in once with an email code), without needing an administrator session.
+Once promoted, the person can sign in with email and password or email OTP. Access to the command is
 restricted by needing the deployment's `NUXT_DATABASE_URL`. Run it from a trusted operator
 machine and keep a record of who ran it and when.
 
@@ -167,23 +172,27 @@ node .output/server/index.mjs # PORT/HOST from the platform
 | Command | What it covers | Needs |
 | --- | --- | --- |
 | `bun run test:unit` | Scheduling and DST, money parsing, image validation, webhook signatures | nothing |
-| `bun run test:db` | Roles and last-admin concurrency, recovery, OTP throttle, scheduling rules and concurrent confirmations, sales audit, storage and publication | `.env.development` (dev branch). Each run uses a throwaway schema and removes its test users. |
-| `bun run test:e2e` | HTTP authorization matrix, end-to-end flows, phone/tablet/desktop in both themes with axe WCAG 2.1 AA checks, deferred calendar loading | `.env.development`, Playwright Chromium (`bunx playwright install chromium`) |
+| `bun run test:db` | Roles and last-admin concurrency, recovery, OTP throttle, scheduling rules and concurrent confirmations, sales audit, storage and publication | `.env` (dev branch). Each run uses a throwaway schema and removes its test users. |
+| `bun run test:e2e` | HTTP authorization matrix, end-to-end flows, phone/tablet/desktop in both themes with axe WCAG 2.1 AA checks, deferred calendar loading | `.env`, Playwright Chromium (`bunx playwright install chromium`) |
 
 E2E builds the app with `YUNIS_TEST_AUTH=1` into `.output-e2e/`. That build includes a plugin
 that accepts a test identity cookie guarded by a per-run random secret, because the real email
 OTP cannot be read by automated tests (Neon stores codes hashed). Real OTP sign-in is verified
 manually (section 9).
 
-## 9. Manual verification checklist (real email OTP)
+## 9. Manual verification checklist (email/password & email OTP)
 
-1. `/entrar` → enter a real mailbox → the code arrives (Neon email, or the branded email if
-   the webhook is configured).
-2. A wrong code shows "El código no es válido…".
-3. The correct code signs you in.
-4. Submitting the same code again (e.g. a second browser) is rejected: codes are single use.
-5. A code older than 5 minutes is rejected as expired.
-6. "Cerrar sesión" signs you out, and `/mis-citas` then redirects to `/entrar`.
+1. `/entrar` → **Crear cuenta** → register with a new email and a password of at least 8 characters
+   → account is created as a `client` and session is established (or verification guidance is shown
+   if verification is enforced).
+2. "Cerrar sesión" signs you out, and `/mis-citas` then redirects to `/entrar`.
+3. `/entrar` → **Iniciar sesión** → wrong password or unknown email shows the generic message
+   `"Correo o contraseña incorrectos."` without creating a session; valid credentials sign you in.
+4. `/entrar` → **Entrar con código por correo** → enter a real mailbox → the code arrives (Neon
+   email, or the branded email if the webhook is configured).
+5. A wrong code shows "El código no es válido…"; the correct code signs you in.
+6. Submitting the same code again (e.g. a second browser) is rejected: codes are single use.
+7. A code older than 5 minutes is rejected as expired.
 
 ## 10. Known constraints
 

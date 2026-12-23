@@ -1,13 +1,13 @@
 # Yunis Nails — panel y catálogo
 
 Nuxt 4 app for the Yunis Nails salon: appointments, manual sales, a public design catalog and
-email-OTP accounts. UI copy is Spanish; this README is for operators and developers.
+email/password and email-OTP accounts. UI copy is Spanish; this README is for operators and developers.
 
 ## Stack
 
 - Nuxt 4 (SSR) + Tailwind CSS 4 + daisyUI 5, Montserrat (Nuxt Fonts), Lucide (Nuxt Icon)
 - Neon Postgres (`pg`), SQL migrations in `server/db/migrations`
-- Neon Managed Better Auth (email OTP) through a same-origin proxy at `/api/auth/*`
+- Neon Managed Better Auth (email/password primary, email OTP secondary) through a same-origin proxy at `/api/auth/*`
 - Neon Object Storage (S3-compatible, private bucket) for design images
 - SVAR Vue Calendar 2.7.1 (MIT) for the staff calendar — see `docs/calendar-preflight.md`
 

@@ -81,7 +81,7 @@ export async function changeUserRole(targetId: string, newRole: Role, actorId: s
 
 /**
  * First-administrator bootstrap (operator command). Allowed only while no administrator
- * exists. The person must have signed in once with email OTP so their account exists.
+ * exists. The person must have an existing verified account (email/password or email OTP).
  */
 export async function bootstrapFirstAdmin(email: string): Promise<RoleChangeResult> {
   return withTransaction(async (client) => {
@@ -90,7 +90,7 @@ export async function bootstrapFirstAdmin(email: string): Promise<RoleChangeResu
       throw new RoleChangeError('already_bootstrapped', 'Ya existe un administrador. Usa `bun run admin:recover` si se perdió el acceso.')
     }
     const user = await findAuthUserByEmail(client, email)
-    if (!user) throw new RoleChangeError('not_found', `No existe una cuenta con el correo ${email}. La persona debe entrar una vez con su código.`)
+    if (!user) throw new RoleChangeError('not_found', `No existe una cuenta con el correo ${email}. La persona debe crear su cuenta primero en /entrar.`)
     if (!user.emailVerified) throw new RoleChangeError('not_verified', 'La cuenta aún no ha verificado su correo.')
     await writeRole(client, user.id, 'admin', null)
     return { id: user.id, email: user.email, role: 'admin' }
@@ -107,7 +107,7 @@ export async function recoverAdmin(email: string): Promise<RoleChangeResult> {
     const user = await findAuthUserByEmail(client, email)
     if (!user) throw new RoleChangeError('not_found', `No existe una cuenta con el correo ${email}.`)
     if (!user.emailVerified) {
-      throw new RoleChangeError('not_verified', 'La cuenta aún no ha verificado su correo. Pide a la persona que entre con su código primero.')
+      throw new RoleChangeError('not_verified', 'La cuenta aún no ha verificado su correo. Pide a la persona que verifique su correo o entre con un código primero.')
     }
     await writeRole(client, user.id, 'admin', null)
     return { id: user.id, email: user.email, role: 'admin' }

@@ -28,13 +28,9 @@ const CHROMIUM_EXECUTABLE = resolveChromiumExecutable()
 
 /**
  * E2E against a production build of the app made with the test-only identity plugin
- * (YUNIS_TEST_AUTH=1 → .output-e2e), using the Neon dev branch from .env.development.
+ * (YUNIS_TEST_AUTH=1 → .output-e2e), using the Neon dev branch from .env.
  */
-const devEnv = existsSync('.env.development')
-  ? parse(readFileSync('.env.development'))
-  : existsSync('.env')
-    ? parse(readFileSync('.env'))
-    : {}
+const devEnv = existsSync('.env') ? parse(readFileSync('.env')) : {}
 process.env.YUNIS_TEST_AUTH_SECRET ??= randomBytes(24).toString('base64url')
 const PORT = 3210
 const EXTERNAL_UX_URL = process.env.UX_AUDIT_BASE_URL
@@ -56,7 +52,7 @@ export default defineConfig({
     launchOptions: CHROMIUM_EXECUTABLE ? { executablePath: CHROMIUM_EXECUTABLE } : undefined,
   },
   projects: [
-    { name: 'flows', testMatch: /flows\.spec\.ts|authz\.spec\.ts|catalog\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'flows', testMatch: /flows\.spec\.ts|authz\.spec\.ts|auth-ui\.spec\.ts|catalog\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Pixel 7'] } },
     { name: 'tablet', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 } } },
     { name: 'desktop', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },

@@ -5,9 +5,9 @@ import { defineConfig } from 'vitest/config'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
-/** DB tests run against the Neon dev branch configured in .env.development. */
+/** DB tests run against the Neon dev branch configured in .env. */
 function devEnv(): Record<string, string> {
-  const file = `${root}.env.development`
+  const file = `${root}.env`
   if (!existsSync(file)) return {}
   return Object.fromEntries(Object.entries(parse(readFileSync(file))).filter(([k]) => k.startsWith('NUXT_')))
 }
