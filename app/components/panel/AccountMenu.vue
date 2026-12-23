@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft, CalendarCheck, ChevronsUpDown, LogOut } from '@lucide/vue'
 import { ROLE_LABELS } from '#shared/roles'
 
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
@@ -88,8 +89,7 @@ async function handleSignOut() {
           {{ ROLE_LABELS[user.role] }}
         </span>
       </span>
-      <Icon
-        name="lucide:chevrons-up-down"
+      <ChevronsUpDown
         class="size-4 shrink-0 text-muted-content transition-transform duration-150"
         :class="[props.compact ? 'lg:hidden' : '', open ? 'rotate-180' : '']"
         aria-hidden="true"
@@ -108,13 +108,13 @@ async function handleSignOut() {
       </li>
       <li>
         <NuxtLink to="/mis-citas" @click="open = false">
-          <Icon name="lucide:calendar-check" class="size-4 shrink-0" aria-hidden="true" />
+          <CalendarCheck class="size-4 shrink-0" aria-hidden="true" />
           Mis citas
         </NuxtLink>
       </li>
       <li>
         <NuxtLink to="/" @click="open = false">
-          <Icon name="lucide:arrow-left" class="size-4 shrink-0" aria-hidden="true" />
+          <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
           Ir al sitio público
         </NuxtLink>
       </li>
@@ -126,7 +126,7 @@ async function handleSignOut() {
           :disabled="pending"
           @click="handleSignOut"
         >
-          <Icon name="lucide:log-out" class="size-4 shrink-0" aria-hidden="true" />
+          <LogOut class="size-4 shrink-0" aria-hidden="true" />
           {{ pending ? 'Cerrando sesión…' : 'Cerrar sesión' }}
         </button>
       </li>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus, Trash2 } from '@lucide/vue'
 import type { ClosureDto } from '#shared/types'
 
 const props = defineProps<{ timezone: string }>()
@@ -68,7 +69,7 @@ async function remove(item: ClosureDto) {
         <input v-model="form.reason" maxlength="200" class="input w-full" placeholder="Vacaciones, día festivo…">
       </label>
       <button type="submit" class="btn btn-primary" :disabled="pending">
-        <Icon name="lucide:plus" aria-hidden="true" />Agregar
+        <Plus aria-hidden="true" />Agregar
       </button>
     </form>
     <p v-if="message" :class="['alert alert-soft', message.kind === 'success' ? 'alert-success' : 'alert-error']" :role="message.kind === 'error' ? 'alert' : 'status'">
@@ -92,7 +93,7 @@ async function remove(item: ClosureDto) {
           <span v-if="item.reason" class="text-description"> · {{ item.reason }}</span>
         </span>
         <button type="button" class="btn btn-ghost btn-sm" @click="remove(item)">
-          <Icon name="lucide:trash-2" aria-hidden="true" />Quitar<span class="sr-only"> cierre</span>
+          <Trash2 aria-hidden="true" />Quitar<span class="sr-only"> cierre</span>
         </button>
       </li>
     </ul>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarClock, CalendarPlus } from '@lucide/vue'
 import type { AppointmentDto } from '#shared/types'
 
 definePageMeta({ middleware: 'auth' })
@@ -26,7 +27,7 @@ const past = computed(() => (data.value?.items ?? []).filter(a => new Date(a.end
         </p>
       </div>
       <NuxtLink to="/reservar" class="btn btn-primary">
-        <Icon name="lucide:calendar-plus" aria-hidden="true" />Nueva solicitud
+        <CalendarPlus aria-hidden="true" />Nueva solicitud
       </NuxtLink>
     </div>
 
@@ -52,7 +53,7 @@ const past = computed(() => (data.value?.items ?? []).filter(a => new Date(a.end
         </p>
         <ul class="flex flex-col gap-3">
           <li v-for="a in upcoming" :key="a.id" class="surface-panel flex flex-wrap items-center gap-3 p-4">
-            <Icon name="lucide:calendar-clock" class="size-6 text-primary" aria-hidden="true" />
+            <CalendarClock class="size-6 text-primary" aria-hidden="true" />
             <div class="flex-1">
               <p class="font-semibold capitalize">
                 {{ formatDateTime(a.startsAt, tz) }}

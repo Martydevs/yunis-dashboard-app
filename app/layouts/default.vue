@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { CalendarCheck, CalendarPlus, Images, Menu, X } from '@lucide/vue'
+
 const links = [
-  { to: '/catalogo', label: 'Catálogo', icon: 'lucide:images' },
-  { to: '/reservar', label: 'Reservar cita', icon: 'lucide:calendar-plus' },
-  { to: '/mis-citas', label: 'Mis citas', icon: 'lucide:calendar-check' },
+  { to: '/catalogo', label: 'Catálogo', icon: Images },
+  { to: '/reservar', label: 'Reservar cita', icon: CalendarPlus },
+  { to: '/mis-citas', label: 'Mis citas', icon: CalendarCheck },
 ]
 const menuOpen = ref(false)
 const route = useRoute()
@@ -35,7 +37,8 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
             :aria-label="menuOpen ? 'Cerrar menú' : 'Abrir menú'"
             @click="menuOpen = !menuOpen"
           >
-            <Icon :name="menuOpen ? 'lucide:x' : 'lucide:menu'" class="size-5" aria-hidden="true" />
+            <X v-if="menuOpen" class="size-5" aria-hidden="true" />
+            <Menu v-else class="size-5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -43,7 +46,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
         <ul class="menu w-full gap-1 p-3">
           <li v-for="link in links" :key="link.to">
             <NuxtLink :to="link.to" active-class="menu-active">
-              <Icon :name="link.icon" aria-hidden="true" />{{ link.label }}
+              <component :is="link.icon" aria-hidden="true" />{{ link.label }}
             </NuxtLink>
           </li>
         </ul>

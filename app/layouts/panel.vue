@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Menu } from '@lucide/vue'
 import { navForRole } from '#shared/navigation'
 
 const { user } = useCurrentUser()
@@ -23,7 +24,7 @@ watch(() => route.fullPath, () => { drawerOpen.value = false })
           aria-label="Abrir navegación del panel"
           @click="drawerOpen = true"
         >
-          <Icon name="lucide:menu" class="size-5" aria-hidden="true" />
+          <Menu class="size-5" aria-hidden="true" />
         </button>
         <AppBrandLogo to="/panel" :class="compact ? '' : 'lg:hidden'" />
         <div class="ml-auto flex items-center gap-1">

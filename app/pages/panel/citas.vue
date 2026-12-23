@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Plus } from '@lucide/vue'
+
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
 useSeoMeta({ title: 'Citas', robots: 'noindex' })
 
@@ -70,7 +72,7 @@ const upcomingList = computed(() => all.value
         </p>
       </div>
       <button type="button" class="btn btn-primary" @click="openCreate()">
-        <Icon name="lucide:plus" aria-hidden="true" />Nueva cita
+        <Plus aria-hidden="true" />Nueva cita
       </button>
     </div>
 

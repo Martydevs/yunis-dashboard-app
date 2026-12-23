@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Ban, Filter, History, Pencil } from '@lucide/vue'
 import type { Paged, SaleDto } from '#shared/types'
 import { formatMinor } from '#shared/money'
 
@@ -123,7 +124,7 @@ async function confirmVoid() {
           </select>
         </label>
         <button type="submit" class="btn">
-          <Icon name="lucide:filter" aria-hidden="true" />Filtrar
+          <Filter aria-hidden="true" />Filtrar
         </button>
       </form>
 
@@ -165,14 +166,14 @@ async function confirmVoid() {
           </div>
           <div class="flex flex-wrap gap-1">
             <button type="button" class="btn btn-ghost btn-sm" @click="openHistory(s)">
-              <Icon name="lucide:history" aria-hidden="true" />Historial
+              <History aria-hidden="true" />Historial
             </button>
             <template v-if="s.status === 'active'">
               <button type="button" class="btn btn-ghost btn-sm" @click="openEdit(s)">
-                <Icon name="lucide:pencil" aria-hidden="true" />Corregir
+                <Pencil aria-hidden="true" />Corregir
               </button>
               <button type="button" class="btn btn-ghost btn-sm text-error" @click="openVoid(s)">
-                <Icon name="lucide:ban" aria-hidden="true" />Anular
+                <Ban aria-hidden="true" />Anular
               </button>
             </template>
           </div>

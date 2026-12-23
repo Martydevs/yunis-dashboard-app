@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PanelLeftClose, PanelLeftOpen, X } from '@lucide/vue'
 import type { NavItem } from '#shared/navigation'
 
 const props = defineProps<{
@@ -32,7 +33,7 @@ const emit = defineEmits<{
         aria-label="Cerrar navegación"
         @click="emit('closeMobile')"
       >
-        <Icon name="lucide:x" class="size-5" aria-hidden="true" />
+        <X class="size-5" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -43,8 +44,8 @@ const emit = defineEmits<{
         :aria-expanded="!props.compact"
         @click="emit('toggleCompact')"
       >
-        <Icon v-if="props.compact" name="lucide:panel-left-open" class="size-5" aria-hidden="true" />
-        <Icon v-else name="lucide:panel-left-close" class="size-5" aria-hidden="true" />
+        <PanelLeftOpen v-if="props.compact" class="size-5" aria-hidden="true" />
+        <PanelLeftClose v-else class="size-5" aria-hidden="true" />
       </button>
     </div>
 
@@ -58,7 +59,7 @@ const emit = defineEmits<{
             :class="props.compact ? 'lg:tooltip lg:tooltip-right lg:justify-center lg:gap-0 lg:px-0' : ''"
             :data-tip="props.compact ? item.label : undefined"
           >
-            <Icon :name="item.icon" class="size-5 shrink-0" aria-hidden="true" />
+            <component :is="NAV_ICONS[item.icon]" class="size-5 shrink-0" aria-hidden="true" />
             <span class="truncate" :class="props.compact ? 'lg:sr-only' : ''">{{ item.label }}</span>
           </NuxtLink>
         </li>

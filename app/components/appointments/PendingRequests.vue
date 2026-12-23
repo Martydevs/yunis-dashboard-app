@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check } from '@lucide/vue'
 import type { AppointmentDto } from '#shared/types'
 
 defineProps<{ items: AppointmentDto[], timezone: string, busy: boolean }>()
@@ -29,7 +30,7 @@ const emit = defineEmits<{ confirm: [id: string], cancel: [id: string], open: [i
         </div>
         <div class="flex gap-2">
           <button type="button" class="btn btn-success btn-sm" :disabled="busy" @click="emit('confirm', a.id)">
-            <Icon name="lucide:check" aria-hidden="true" />Confirmar<span class="sr-only"> solicitud de {{ a.clientName }}</span>
+            <Check aria-hidden="true" />Confirmar<span class="sr-only"> solicitud de {{ a.clientName }}</span>
           </button>
           <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="emit('cancel', a.id)">
             Rechazar<span class="sr-only"> solicitud de {{ a.clientName }}</span>

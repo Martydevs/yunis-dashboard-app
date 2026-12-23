@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
+
 /** Accessible modal built on the native <dialog> (focus trap, Esc to close, inert background). */
 const props = defineProps<{ title: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -25,7 +27,7 @@ onMounted(() => {
           {{ props.title }}
         </h2>
         <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Cerrar" @click="open = false">
-          <Icon name="lucide:x" aria-hidden="true" />
+          <X aria-hidden="true" />
         </button>
       </div>
       <slot />

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Moon, Sun } from '@lucide/vue'
+
 const { isDark, toggle } = useTheme()
 const label = computed(() => (isDark.value ? 'Usar tema claro' : 'Usar tema oscuro'))
 </script>
@@ -12,6 +14,7 @@ const label = computed(() => (isDark.value ? 'Usar tema claro' : 'Usar tema oscu
     :title="label"
     @click="toggle"
   >
-    <Icon :name="isDark ? 'lucide:sun' : 'lucide:moon'" class="size-5" aria-hidden="true" />
+    <Sun v-if="isDark" class="size-5" aria-hidden="true" />
+    <Moon v-else class="size-5" aria-hidden="true" />
   </button>
 </template>

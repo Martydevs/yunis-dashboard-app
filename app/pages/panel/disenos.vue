@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ExternalLink, Eye, EyeOff, Pencil } from '@lucide/vue'
 import type { DesignDto } from '#shared/types'
 
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
@@ -53,7 +54,7 @@ async function togglePublished(d: DesignDto) {
         </p>
       </div>
       <NuxtLink to="/catalogo" class="btn btn-ghost btn-sm" target="_blank">
-        <Icon name="lucide:external-link" aria-hidden="true" />Ver catálogo público
+        <ExternalLink aria-hidden="true" />Ver catálogo público
       </NuxtLink>
     </div>
 
@@ -94,10 +95,11 @@ async function togglePublished(d: DesignDto) {
           </p>
           <div class="card-actions mt-auto justify-end">
             <button type="button" class="btn btn-ghost btn-sm" @click="openEdit(d)">
-              <Icon name="lucide:pencil" aria-hidden="true" />Editar<span class="sr-only"> {{ d.title }}</span>
+              <Pencil aria-hidden="true" />Editar<span class="sr-only"> {{ d.title }}</span>
             </button>
             <button type="button" :class="['btn btn-sm', d.published ? 'btn-outline' : 'btn-primary']" :disabled="toggling === d.id" @click="togglePublished(d)">
-              <Icon :name="d.published ? 'lucide:eye-off' : 'lucide:eye'" aria-hidden="true" />
+              <EyeOff v-if="d.published" aria-hidden="true" />
+              <Eye v-else aria-hidden="true" />
               {{ d.published ? 'Despublicar' : 'Publicar' }}<span class="sr-only"> {{ d.title }}</span>
             </button>
           </div>

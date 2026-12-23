@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronRight } from '@lucide/vue'
 import { navForRole } from '#shared/navigation'
 
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin', 'accountant'] })
@@ -22,10 +23,10 @@ const shortcuts = computed(() => navForRole(user.value?.role).filter(i => i.to !
       <li v-for="item in shortcuts" :key="item.to">
         <NuxtLink :to="item.to" class="surface-panel flex items-center gap-4 p-5 transition hover:border-primary">
           <span class="grid size-11 place-items-center rounded-full bg-secondary text-secondary-content" aria-hidden="true">
-            <Icon :name="item.icon" class="size-5" />
+            <component :is="NAV_ICONS[item.icon]" class="size-5" aria-hidden="true" />
           </span>
           <span class="font-semibold">{{ item.label }}</span>
-          <Icon name="lucide:chevron-right" class="ml-auto size-5 text-muted-content" aria-hidden="true" />
+          <ChevronRight class="ml-auto size-5 text-muted-content" aria-hidden="true" />
         </NuxtLink>
       </li>
     </ul>

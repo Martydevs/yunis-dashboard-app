@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus, Trash2 } from '@lucide/vue'
 import type { BusinessHoursDto } from '#shared/types'
 
 const hours = defineModel<BusinessHoursDto[]>({ required: true })
@@ -52,12 +53,12 @@ function update(index: number, key: 'opensMin' | 'closesMin', value: string) {
             <input type="time" step="900" :value="toTime(item.closesMin)" :aria-label="`${day.label}: hora de cierre`" @change="update(item.index, 'closesMin', ($event.target as HTMLInputElement).value)">
           </label>
           <button type="button" class="btn btn-ghost btn-sm btn-square" :aria-label="`Quitar intervalo del ${day.label}`" @click="remove(item.index)">
-            <Icon name="lucide:trash-2" aria-hidden="true" />
+            <Trash2 aria-hidden="true" />
           </button>
         </div>
       </div>
       <button type="button" class="btn btn-ghost btn-sm self-start" @click="add(day.weekday)">
-        <Icon name="lucide:plus" aria-hidden="true" />Intervalo<span class="sr-only"> para {{ day.label }}</span>
+        <Plus aria-hidden="true" />Intervalo<span class="sr-only"> para {{ day.label }}</span>
       </button>
     </div>
   </fieldset>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CircleAlert, MailCheck } from '@lucide/vue'
+
 const emit = defineEmits<{ signedIn: [] }>()
 
 type Step = 'email' | 'code'
@@ -95,10 +97,10 @@ function changeEmail() {
 <template>
   <div class="surface-panel p-6">
     <p v-if="notice" class="alert alert-info alert-soft mb-4" role="status">
-      <Icon name="lucide:mail-check" aria-hidden="true" />{{ notice }}
+      <MailCheck aria-hidden="true" />{{ notice }}
     </p>
     <p v-if="error" id="otp-error" class="alert alert-error alert-soft mb-4" role="alert">
-      <Icon name="lucide:circle-alert" aria-hidden="true" />{{ error }}
+      <CircleAlert aria-hidden="true" />{{ error }}
     </p>
 
     <form v-if="step === 'email'" class="flex flex-col gap-4" novalidate @submit.prevent="requestCode">

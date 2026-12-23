@@ -24,7 +24,7 @@ export interface WebVitalsReport {
 }
 
 export interface IconIssue {
-  reason: 'zero-size' | 'hidden' | 'empty-svg' | 'unresolved-iconify'
+  reason: 'zero-size' | 'hidden' | 'empty-svg'
   selector: string
   parentText: string
   parentTag: string
@@ -207,8 +207,7 @@ export async function collectWebVitals(page: Page) {
 }
 
 /**
- * Audits every visible icon (<svg>, .iconify, or icon placeholder inside buttons/links/nav/cards)
- * for zero-size, hidden opacity/visibility, empty <svg>, or unresolved @nuxt/icon spans.
+ * Audits every visible <svg> icon for zero-size, hidden opacity/visibility, or empty <svg>.
  */
 export async function auditIcons(page: Page): Promise<IconAuditReport> {
   return await page.evaluate(() => {
@@ -255,7 +254,7 @@ export async function auditIcons(page: Page): Promise<IconAuditReport> {
       return parts.join(' > ')
     }
 
-    const candidates = Array.from(document.querySelectorAll('svg, .iconify, [class*="i-lucide-"]'))
+    const candidates = Array.from(document.querySelectorAll('svg'))
     const seen = new Set<Element>()
 
     for (const el of candidates) {
@@ -273,9 +272,6 @@ export async function auditIcons(page: Page): Promise<IconAuditReport> {
       const parentText = (parent?.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)
       const parentTag = parent?.tagName.toLowerCase() ?? ''
       const snippet = el.outerHTML.slice(0, 140)
-
-      const isSvg = el.tagName.toLowerCase() === 'svg'
-      const isIconifySpan = !isSvg && (el.classList.contains('iconify') || /\bi-lucide-/.test(el.className))
 
       if (style.visibility === 'hidden' || Number.parseFloat(style.opacity) === 0) {
         issues.push({
@@ -303,35 +299,17 @@ export async function auditIcons(page: Page): Promise<IconAuditReport> {
         continue
       }
 
-      if (isSvg) {
-        const hasGeometry = el.querySelector('path, circle, rect, line, polyline, polygon, ellipse, use, text, image') !== null
-        if (!hasGeometry) {
-          issues.push({
-            reason: 'empty-svg',
-            selector: cssSelector(el),
-            parentText,
-            parentTag,
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-            outerHtmlSnippet: snippet,
-          })
-        }
-      }
-      else if (isIconifySpan) {
-        const hasChildSvg = el.querySelector('svg') !== null
-        const maskImg = style.maskImage || (style as unknown as Record<string, string>).webkitMaskImage || 'none'
-        const bgImg = style.backgroundImage || 'none'
-        if (!hasChildSvg && maskImg === 'none' && bgImg === 'none') {
-          issues.push({
-            reason: 'unresolved-iconify',
-            selector: cssSelector(el),
-            parentText,
-            parentTag,
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-            outerHtmlSnippet: snippet,
-          })
-        }
+      const hasGeometry = el.querySelector('path, circle, rect, line, polyline, polygon, ellipse, use, text, image') !== null
+      if (!hasGeometry) {
+        issues.push({
+          reason: 'empty-svg',
+          selector: cssSelector(el),
+          parentText,
+          parentTag,
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          outerHtmlSnippet: snippet,
+        })
       }
     }
 

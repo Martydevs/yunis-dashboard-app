@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import type { AppointmentDto, AvailabilityDto } from '#shared/types'
 
 useSeoMeta({ title: 'Solicitar cita', description: 'Elige un horario disponible y solicita tu cita en Yunis Nails.' })
@@ -88,11 +89,11 @@ async function submit() {
       <section v-else-if="availability" class="surface-panel flex flex-col gap-4 p-4 sm:p-6" aria-label="Horarios disponibles">
         <div class="flex items-center justify-between gap-2">
           <button type="button" class="btn btn-ghost btn-sm" :disabled="week === 0" @click="week--">
-            <Icon name="lucide:chevron-left" aria-hidden="true" />Semana anterior
+            <ChevronLeft aria-hidden="true" />Semana anterior
           </button>
           <span class="text-description">Horario de {{ availability.timezone }}</span>
           <button type="button" class="btn btn-ghost btn-sm" :disabled="week >= 8" @click="week++">
-            Semana siguiente<Icon name="lucide:chevron-right" aria-hidden="true" />
+            Semana siguiente<ChevronRight aria-hidden="true" />
           </button>
         </div>
         <p v-if="!hasAnySlot" class="surface-muted p-4 text-center text-description">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarPlus, Sparkles } from '@lucide/vue'
 import type { DesignDto, Paged } from '#shared/types'
 
 useSeoMeta({
@@ -32,7 +33,7 @@ function bookingLink(d: DesignDto) {
         </p>
       </div>
       <NuxtLink to="/reservar" class="btn btn-primary">
-        <Icon name="lucide:calendar-plus" aria-hidden="true" />Solicitar cita
+        <CalendarPlus aria-hidden="true" />Solicitar cita
       </NuxtLink>
     </div>
 
@@ -46,7 +47,7 @@ function bookingLink(d: DesignDto) {
       <span class="loading loading-spinner" aria-hidden="true" /> Cargando diseños…
     </p>
     <div v-else-if="!data?.items.length" class="surface-muted flex flex-col items-center gap-3 p-10 text-center">
-      <Icon name="lucide:sparkles" class="size-10 text-primary" aria-hidden="true" />
+      <Sparkles class="size-10 text-primary" aria-hidden="true" />
       <p class="font-semibold">
         Pronto publicaremos nuestros diseños.
       </p>

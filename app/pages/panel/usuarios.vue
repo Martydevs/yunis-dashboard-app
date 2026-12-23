@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Search } from '@lucide/vue'
 import { ROLE_LABELS, ROLES, type Role } from '#shared/roles'
 
 definePageMeta({ layout: 'panel', middleware: 'staff', roles: ['admin'] })
@@ -56,7 +57,7 @@ async function changeRole(row: UserRow, role: Role) {
 
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent="applySearch">
       <label class="input w-full max-w-sm">
-        <Icon name="lucide:search" aria-hidden="true" />
+        <Search aria-hidden="true" />
         <span class="sr-only">Buscar por correo o nombre</span>
         <input v-model="search" type="search" placeholder="Buscar por correo o nombre">
       </label>

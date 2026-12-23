@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ImagePlus } from '@lucide/vue'
 import type { DesignDto } from '#shared/types'
 
 const props = defineProps<{ design?: DesignDto | null }>()
@@ -81,7 +82,7 @@ async function submit() {
         <img v-if="preview" :src="preview" :alt="form.imageAlt || 'Vista previa'" class="size-full object-cover">
         <img v-else-if="design" :src="design.imageUrl" :alt="design.imageAlt" class="size-full object-cover">
         <div v-else class="grid size-full place-items-center text-muted-content">
-          <Icon name="lucide:image-plus" class="size-10" aria-hidden="true" />
+          <ImagePlus class="size-10" aria-hidden="true" />
         </div>
       </div>
       <label class="flex flex-col gap-1">

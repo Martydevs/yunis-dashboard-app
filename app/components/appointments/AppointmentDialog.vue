@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check } from '@lucide/vue'
 import type { AppointmentDto } from '#shared/types'
 
 const props = defineProps<{ appointment: AppointmentDto | null, timezone: string, busy: boolean }>()
@@ -79,7 +80,7 @@ function save() {
             Guardar cambios
           </button>
           <button v-if="appointment.status === 'pending'" type="button" class="btn btn-success" :disabled="busy" @click="emit('confirm', appointment.id)">
-            <Icon name="lucide:check" aria-hidden="true" />Confirmar
+            <Check aria-hidden="true" />Confirmar
           </button>
           <button type="button" class="btn btn-error btn-outline ml-auto" :disabled="busy" @click="emit('cancel', appointment.id)">
             Cancelar cita

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CalendarCheck, CalendarPlus, Images, Mail, Search } from '@lucide/vue'
+
 useSeoMeta({
   title: 'Yunis Nails',
   description: 'Descubre nuestros diseños de uñas y solicita tu cita en línea.',
@@ -18,24 +20,24 @@ useSeoMeta({
         </p>
         <div class="flex flex-wrap gap-3">
           <NuxtLink to="/catalogo" class="btn btn-primary">
-            <Icon name="lucide:images" aria-hidden="true" />Ver catálogo
+            <Images aria-hidden="true" />Ver catálogo
           </NuxtLink>
           <NuxtLink to="/reservar" class="btn btn-outline">
-            <Icon name="lucide:calendar-plus" aria-hidden="true" />Solicitar cita
+            <CalendarPlus aria-hidden="true" />Solicitar cita
           </NuxtLink>
         </div>
       </div>
       <ul class="grid gap-4" aria-label="Cómo funciona">
         <li class="surface-panel flex gap-4 p-5">
-          <Icon name="lucide:search" class="size-6 shrink-0 text-primary" aria-hidden="true" />
+          <Search class="size-6 shrink-0 text-primary" aria-hidden="true" />
           <div><p class="font-semibold">1. Elige un diseño</p><p class="text-description">Navega el catálogo público.</p></div>
         </li>
         <li class="surface-panel flex gap-4 p-5">
-          <Icon name="lucide:mail" class="size-6 shrink-0 text-primary" aria-hidden="true" />
+          <Mail class="size-6 shrink-0 text-primary" aria-hidden="true" />
           <div><p class="font-semibold">2. Entra con tu correo</p><p class="text-description">Te enviamos un código, sin contraseñas.</p></div>
         </li>
         <li class="surface-panel flex gap-4 p-5">
-          <Icon name="lucide:calendar-check" class="size-6 shrink-0 text-primary" aria-hidden="true" />
+          <CalendarCheck class="size-6 shrink-0 text-primary" aria-hidden="true" />
           <div><p class="font-semibold">3. Solicita tu horario</p><p class="text-description">El salón confirma tu cita.</p></div>
         </li>
       </ul>
