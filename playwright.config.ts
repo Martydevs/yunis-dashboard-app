@@ -11,14 +11,18 @@ function resolveChromiumExecutable(): string | undefined {
   }
   const defaultExec = chromium.executablePath()
   if (defaultExec && existsSync(defaultExec)) return undefined
-  const cacheDir = join(homedir(), '.cache', 'ms-playwright')
+  const cacheDir = process.platform === 'win32'
+    ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'ms-playwright')
+    : join(homedir(), '.cache', 'ms-playwright')
   if (!existsSync(cacheDir)) return undefined
   const dirs = readdirSync(cacheDir)
     .filter(d => d.startsWith('chromium_headless_shell-'))
     .sort()
     .reverse()
   for (const dir of dirs) {
-    const candidate = join(cacheDir, dir, 'chrome-headless-shell-linux64', 'chrome-headless-shell')
+    const candidate = process.platform === 'win32'
+      ? join(cacheDir, dir, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
+      : join(cacheDir, dir, 'chrome-headless-shell-linux64', 'chrome-headless-shell')
     if (existsSync(candidate)) return candidate
   }
   return undefined
@@ -53,9 +57,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'flows', testMatch: /flows\.spec\.ts|authz\.spec\.ts|auth-ui\.spec\.ts|users-password\.spec\.ts|catalog\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    { name: 'phone', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts|settings-hours\.spec\.ts/, use: { ...devices['Pixel 7'] } },
     { name: 'tablet', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 } } },
-    { name: 'desktop', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', testMatch: /responsive\.spec\.ts|ux-audit\.spec\.ts|settings-hours\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: EXTERNAL_UX_URL
     ? undefined

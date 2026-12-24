@@ -12,16 +12,44 @@ const form = reactive({
   bookingHorizonDays: props.initial.bookingHorizonDays,
   hours: [...props.initial.hours],
 })
+watch(() => props.initial, (next) => {
+  Object.assign(form, {
+    name: next.name,
+    timezone: next.timezone,
+    currency: next.currency,
+    appointmentMinutes: next.appointmentMinutes,
+    bookingHorizonDays: next.bookingHorizonDays,
+    hours: [...next.hours],
+  })
+})
 const timezones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [props.initial.timezone]
 
-const pending = ref(false)
+const pending = shallowRef(false)
+const hoursValid = shallowRef(true)
+const hoursFirstError = shallowRef<string | null>(null)
+const hoursEditorRef = useTemplateRef<{ focusFirstInvalid: () => void }>('hoursEditor')
 const message = ref<{ kind: 'success' | 'error', text: string } | null>(null)
 const errors = ref<Record<string, string>>({})
 
+function onHoursValidityChange(valid: boolean, firstError: string | null) {
+  hoursValid.value = valid
+  hoursFirstError.value = firstError
+  if (valid && errors.value.hours) {
+    const { hours: _removed, ...rest } = errors.value
+    errors.value = rest
+  }
+}
+
 async function save() {
-  pending.value = true
   message.value = null
   errors.value = {}
+  if (!hoursValid.value) {
+    errors.value = { hours: hoursFirstError.value ?? 'Revisa los horarios marcados antes de guardar.' }
+    message.value = { kind: 'error', text: 'Corrige los errores en el horario de atención antes de guardar.' }
+    hoursEditorRef.value?.focusFirstInvalid()
+    return
+  }
+  pending.value = true
   try {
     const saved = await $fetch<SalonPublicDto>('/api/admin/settings', { method: 'PUT', body: form })
     message.value = { kind: 'success', text: 'Ajustes guardados. Las citas existentes no se modificaron.' }
@@ -68,7 +96,11 @@ async function save() {
       </label>
     </div>
 
-    <SettingsHoursEditor v-model="form.hours" />
+    <SettingsHoursEditor
+      ref="hoursEditor"
+      v-model="form.hours"
+      @validity-change="onHoursValidityChange"
+    />
     <p v-if="errors.hours" class="text-sm text-error" role="alert">
       {{ errors.hours }}
     </p>

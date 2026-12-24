@@ -1,65 +1,224 @@
 <script setup lang="ts">
-import { Plus, Trash2 } from '@lucide/vue'
+import { toRaw } from 'vue'
 import type { BusinessHoursDto } from '#shared/types'
+import {
+  copyDaySchedule,
+  DEFAULT_CLOSES_MIN,
+  DEFAULT_OPENS_MIN,
+  type HoursRow,
+  type HoursSnapshotInterval,
+  MINUTES_PER_DAY,
+  parseTimeToMinutes,
+  rowsToBusinessHours,
+  validateBusinessHours,
+  WEEKDAY_ORDER,
+} from '~/utils/business-hours'
+import { WEEKDAYS } from '~/utils/datetime'
 
 const hours = defineModel<BusinessHoursDto[]>({ required: true })
 
-const toTime = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
-const toMin = (value: string) => {
-  const [h, m] = value.split(':').map(Number)
-  return (h ?? 0) * 60 + (m ?? 0)
+const emit = defineEmits<{
+  validityChange: [valid: boolean, firstError: string | null]
+}>()
+
+let nextUid = 0
+const allocateUid = () => ++nextUid
+
+const toLocalRows = (items: readonly BusinessHoursDto[]): HoursRow[] =>
+  items.map(item => ({
+    uid: allocateUid(),
+    weekday: item.weekday,
+    opensMin: item.opensMin >= 0 && item.opensMin < MINUTES_PER_DAY ? item.opensMin : null,
+    closesMin: item.closesMin >= 0 ? item.closesMin : null,
+  }))
+
+const rows = ref<HoursRow[]>(toLocalRows(hours.value))
+const snapshots = new Map<number, HoursSnapshotInterval[]>()
+const openCopyWeekday = shallowRef<number | null>(null)
+const copyStatusMessage = shallowRef('')
+const fieldsetRef = useTemplateRef<HTMLFieldSetElement>('fieldset')
+
+let lastSyncedModel: BusinessHoursDto[] | null = null
+
+function commitRows(next: HoursRow[]) {
+  rows.value = next
+  const nextModel = rowsToBusinessHours(next)
+  lastSyncedModel = nextModel
+  hours.value = nextModel
 }
 
-// Monday first for a Mexican week.
-const order = [1, 2, 3, 4, 5, 6, 0]
-const byDay = computed(() => order.map(weekday => ({
-  weekday,
-  label: WEEKDAYS[weekday],
-  items: hours.value.map((h, index) => ({ ...h, index })).filter(h => h.weekday === weekday),
-})))
+watch(hours, (incoming) => {
+  if (toRaw(incoming) === lastSyncedModel) return
+  rows.value = toLocalRows(incoming)
+  snapshots.clear()
+  openCopyWeekday.value = null
+})
 
-function add(weekday: number) {
-  hours.value = [...hours.value, { weekday, opensMin: 10 * 60, closesMin: 19 * 60 }]
+const validation = computed(() => validateBusinessHours(rows.value))
+
+watch(
+  () => [validation.value.valid, validation.value.firstErrorMessage] as const,
+  ([valid, firstError]) => {
+    emit('validityChange', valid, firstError)
+  },
+  { immediate: true },
+)
+
+const byDay = computed(() =>
+  WEEKDAY_ORDER.map((weekday) => {
+    const dayRows = rows.value.filter(row => row.weekday === weekday)
+    const hasInvalidRow = validation.value.invalidDays.has(weekday)
+    return {
+      weekday,
+      label: WEEKDAYS[weekday],
+      rows: dayRows,
+      canCopy: dayRows.length > 0 && !hasInvalidRow,
+    }
+  }),
+)
+
+function toggleDay(weekday: number, open: boolean) {
+  copyStatusMessage.value = ''
+  if (!open) {
+    const current = rows.value.filter(row => row.weekday === weekday)
+    if (current.length > 0) {
+      snapshots.set(weekday, current.map(row => ({ opensMin: row.opensMin, closesMin: row.closesMin })))
+    }
+    if (openCopyWeekday.value === weekday) {
+      openCopyWeekday.value = null
+    }
+    commitRows(rows.value.filter(row => row.weekday !== weekday))
+    return
+  }
+
+  const saved = snapshots.get(weekday)
+  const restored: HoursRow[] = saved && saved.length > 0
+    ? saved.map(interval => ({
+        uid: allocateUid(),
+        weekday,
+        opensMin: interval.opensMin,
+        closesMin: interval.closesMin,
+      }))
+    : [{
+        uid: allocateUid(),
+        weekday,
+        opensMin: DEFAULT_OPENS_MIN,
+        closesMin: DEFAULT_CLOSES_MIN,
+      }]
+
+  commitRows([...rows.value.filter(row => row.weekday !== weekday), ...restored])
 }
-function remove(index: number) {
-  hours.value = hours.value.filter((_, i) => i !== index)
+
+function addInterval(weekday: number) {
+  copyStatusMessage.value = ''
+  const existing = rows.value.filter(row => row.weekday === weekday)
+  let opensMin = DEFAULT_OPENS_MIN
+  let closesMin = DEFAULT_CLOSES_MIN
+
+  if (existing.length > 0) {
+    const validCloses = existing
+      .map(row => row.closesMin)
+      .filter((min): min is number => min !== null && min < MINUTES_PER_DAY)
+    const latestClose = validCloses.length > 0 ? Math.max(...validCloses) : null
+    if (latestClose !== null && latestClose + 60 <= 22 * 60) {
+      opensMin = latestClose + 60
+      closesMin = Math.min(opensMin + 4 * 60, 23 * 60)
+    }
+  }
+
+  commitRows([
+    ...rows.value,
+    { uid: allocateUid(), weekday, opensMin, closesMin },
+  ])
 }
-function update(index: number, key: 'opensMin' | 'closesMin', value: string) {
-  hours.value = hours.value.map((h, i) => (i === index ? { ...h, [key]: toMin(value) } : h))
+
+function removeInterval(uid: number) {
+  copyStatusMessage.value = ''
+  const target = rows.value.find(row => row.uid === uid)
+  const next = rows.value.filter(row => row.uid !== uid)
+  if (target && !next.some(row => row.weekday === target.weekday) && openCopyWeekday.value === target.weekday) {
+    openCopyWeekday.value = null
+  }
+  commitRows(next)
 }
+
+function updateInterval(uid: number, field: 'opensMin' | 'closesMin', rawValue: string) {
+  copyStatusMessage.value = ''
+  const parsed = parseTimeToMinutes(rawValue)
+  const next = rows.value.map(row => (row.uid === uid ? { ...row, [field]: parsed } : row))
+  commitRows(next)
+
+  const updated = next.find(row => row.uid === uid)
+  if (updated && openCopyWeekday.value === updated.weekday && validation.value.invalidDays.has(updated.weekday)) {
+    openCopyWeekday.value = null
+  }
+}
+
+function toggleCopyMenu(weekday: number) {
+  openCopyWeekday.value = openCopyWeekday.value === weekday ? null : weekday
+}
+
+function closeCopyMenu() {
+  openCopyWeekday.value = null
+}
+
+function copyToDays(sourceWeekday: number, sourceLabel: string, targetWeekdays: number[], summaryLabel: string) {
+  const hasSourceRows = rows.value.some(row => row.weekday === sourceWeekday)
+  if (!hasSourceRows || validation.value.invalidDays.has(sourceWeekday)) return
+
+  const next = copyDaySchedule(rows.value, sourceWeekday, targetWeekdays, allocateUid)
+  commitRows(next)
+  openCopyWeekday.value = null
+  copyStatusMessage.value = `Horario del ${sourceLabel} copiado a ${summaryLabel}.`
+}
+
+function focusFirstInvalid() {
+  const target = fieldsetRef.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+  if (!target) return
+  target.focus()
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+defineExpose({ focusFirstInvalid })
 </script>
 
 <template>
-  <fieldset class="flex flex-col gap-3">
+  <fieldset ref="fieldset" class="flex flex-col gap-3">
     <legend class="section-title mb-2">
       Horario de atención
     </legend>
     <p class="text-description">
-      Horas locales del salón. Puedes agregar más de un intervalo por día (p. ej. para la comida). Los días sin intervalos se consideran cerrados.
+      Horas locales del salón. Puedes agregar más de un intervalo por día (p. ej. para la comida) o copiar el horario de un día a otros.
     </p>
-    <div v-for="day in byDay" :key="day.weekday" class="surface-muted flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
-      <span class="w-28 shrink-0 pt-2 font-semibold">{{ day.label }}</span>
-      <div class="flex flex-1 flex-col gap-2">
-        <p v-if="!day.items.length" class="pt-2 text-description">
-          Cerrado
-        </p>
-        <div v-for="item in day.items" :key="item.index" class="flex flex-wrap items-center gap-2">
-          <label class="input input-sm w-36">
-            <span class="label">Abre</span>
-            <input type="time" step="900" :value="toTime(item.opensMin)" :aria-label="`${day.label}: hora de apertura`" @change="update(item.index, 'opensMin', ($event.target as HTMLInputElement).value)">
-          </label>
-          <label class="input input-sm w-36">
-            <span class="label">Cierra</span>
-            <input type="time" step="900" :value="toTime(item.closesMin)" :aria-label="`${day.label}: hora de cierre`" @change="update(item.index, 'closesMin', ($event.target as HTMLInputElement).value)">
-          </label>
-          <button type="button" class="btn btn-ghost btn-sm btn-square" :aria-label="`Quitar intervalo del ${day.label}`" @click="remove(item.index)">
-            <Trash2 aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm self-start" @click="add(day.weekday)">
-        <Plus aria-hidden="true" />Intervalo<span class="sr-only"> para {{ day.label }}</span>
-      </button>
+
+    <div
+      role="status"
+      aria-live="polite"
+      :class="copyStatusMessage ? 'rounded-field border border-primary/30 bg-base-200 px-3 py-2 text-sm text-base-content' : 'sr-only'"
+    >
+      {{ copyStatusMessage }}
     </div>
+
+    <p v-if="validation.globalError" class="text-sm text-error" role="alert">
+      {{ validation.globalError }}
+    </p>
+
+    <SettingsHoursDayRow
+      v-for="day in byDay"
+      :key="day.weekday"
+      :weekday="day.weekday"
+      :label="day.label"
+      :rows="day.rows"
+      :row-errors="validation.rowErrors"
+      :can-copy="day.canCopy"
+      :copy-menu-open="openCopyWeekday === day.weekday"
+      @toggle-day="open => toggleDay(day.weekday, open)"
+      @add-interval="addInterval(day.weekday)"
+      @remove-interval="removeInterval"
+      @update-interval="updateInterval"
+      @toggle-copy-menu="toggleCopyMenu(day.weekday)"
+      @close-copy-menu="closeCopyMenu"
+      @copy-to-days="(targets, summary) => copyToDays(day.weekday, day.label, targets, summary)"
+    />
   </fieldset>
 </template>

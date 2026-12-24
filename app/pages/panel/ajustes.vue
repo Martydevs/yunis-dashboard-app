@@ -29,7 +29,7 @@ async function onSaved() {
       {{ errorMessage(error, 'No se pudieron cargar los ajustes.') }}
     </div>
     <template v-else-if="data">
-      <SettingsSalonSettingsForm :key="JSON.stringify(data)" :initial="data" @saved="onSaved" />
+      <SettingsSalonSettingsForm :initial="data" @saved="onSaved" />
       <SettingsClosuresManager :timezone="data.timezone" />
     </template>
   </div>
