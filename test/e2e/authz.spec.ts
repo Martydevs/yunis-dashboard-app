@@ -80,7 +80,16 @@ test('the auth proxy only exposes the approved auth endpoints', async () => {
   }
   expect((await anon.post('/api/auth/sign-up/email', { data: { email: 'x@example.com', password: 'short' } })).status(), 'short password').toBe(400)
   expect((await anon.post('/api/auth/sign-up/email', { data: { email: 'x@example.com', password: 'password123', name: 'a'.repeat(121) } })).status(), 'long name').toBe(400)
-  expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'x@example.com', type: 'forget-password' } })).status()).toBe(400)
+  expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'x@example.com', type: 'email-verification' } })).status(), 'unsupported otp type').toBe(400)
+  expect((await anon.post('/api/auth/email-otp/send-verification-otp', { data: { email: 'invalido', type: 'forget-password' } })).status(), 'forget-password bad email').toBe(400)
+  expect((await anon.get('/api/auth/email-otp/reset-password')).status(), 'GET email-otp/reset-password').toBe(404)
+  expect((await anon.post('/api/auth/email-otp/reset-password', { data: {} })).status(), 'reset-password empty').toBe(400)
+  expect((await anon.post('/api/auth/email-otp/reset-password', { data: { email: 'invalido', otp: '123456', password: 'password123' } })).status(), 'reset-password bad email').toBe(400)
+  expect((await anon.post('/api/auth/email-otp/reset-password', { data: { email: 'x@example.com', otp: '12345', password: 'password123' } })).status(), 'reset-password bad otp').toBe(400)
+  expect((await anon.post('/api/auth/email-otp/reset-password', { data: { email: 'x@example.com', otp: '123456', password: 'short' } })).status(), 'reset-password short password').toBe(400)
+  const longResetRes = await anon.post('/api/auth/email-otp/reset-password', { data: { email: 'x@example.com', otp: '123456', password: 'a'.repeat(129) } })
+  expect(longResetRes.status(), 'reset-password long password').toBe(400)
+  expect(longResetRes.headers()['cache-control']).toContain('no-store')
   expect((await anon.get('/api/auth/get-session')).status()).toBe(200)
 })
 

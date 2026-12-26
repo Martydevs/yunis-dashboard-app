@@ -46,12 +46,14 @@ scripts, DB tests and E2E tests use `.env`.
 4. **Social providers:** disable the shared Google provider (development-only; the app does not offer it).
 5. **Trusted domains:** add the production origin (e.g. `https://citas.yunisnails.mx`). `localhost` is allowed for development.
 
-The app only exposes these six upstream endpoints through `/api/auth/*`: `sign-in/email`,
-`sign-up/email`, `email-otp/send-verification-otp` (type `sign-in` only), `sign-in/email-otp`,
-`get-session`, and `sign-out`. Everything else (social login, organizations, admin, password
-reset, user updates) returns 404.
-Before forwarding a code request, the proxy also limits each email address to **5 code requests
-per 15 minutes**, on top of Neon's per-IP rate limits.
+The app only exposes these seven upstream endpoints through `/api/auth/*`: `sign-in/email`,
+`sign-up/email`, `email-otp/send-verification-otp` (types `sign-in` and `forget-password` only),
+`email-otp/reset-password`, `sign-in/email-otp`, `get-session`, and `sign-out`. Everything else
+(social login, organizations, admin, link-based password reset, user updates) returns 404, and
+unsupported OTP types (such as `email-verification`) return 400.
+Before forwarding a code request, the proxy limits each normalized email address to **5 code
+requests per 15 minutes** (shared across `sign-in` and `forget-password` via `auth_email_throttle`),
+on top of Neon's per-IP rate limits.
 
 ### Optional: branded Spanish OTP emails via webhook
 
@@ -210,6 +212,11 @@ manually (section 9).
    Neon Auth, open `/panel/usuarios`, click **Asignar contraseña** for an existing OTP-only user,
    save a password (8–128 characters), confirm the success status message, sign out, and sign in as
    that user on `/entrar` with email and password (email OTP remains available).
+9. **Self-service password reset:** On `/entrar` → **Iniciar sesión**, click **¿Olvidaste tu
+   contraseña?**, submit a real mailbox, confirm the neutral Spanish notice appears, enter the
+   received 6-digit code and a new password (8–128 characters) with confirmation, verify you return
+   to sign-in with the email pre-filled and the success banner shown, confirm the old password is
+   rejected and the new password signs you in, and confirm reusing the same reset code is rejected.
 
 ## 10. Known constraints
 

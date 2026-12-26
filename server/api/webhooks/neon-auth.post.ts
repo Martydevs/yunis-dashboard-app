@@ -43,15 +43,16 @@ export default defineEventHandler(async (event) => {
 
   const email = payload.user?.email
   const code = payload.event_data?.otp_code
-  if (!email || !code || payload.event_data?.otp_type !== 'sign-in') {
-    // The app only offers sign-in codes; acknowledge without sending anything else.
+  const otpType = payload.event_data?.otp_type
+  if (!email || !code || (otpType !== 'sign-in' && otpType !== 'forget-password')) {
+    // The app only offers sign-in and password-reset codes; acknowledge without sending anything else.
     return { ok: true, skipped: true }
   }
   const expiresAt = payload.event_data?.expires_at ? Date.parse(payload.event_data.expires_at) : Number.NaN
   const minutes = Number.isFinite(expiresAt) ? Math.max(1, Math.round((expiresAt - Date.now()) / 60_000)) : 5
 
   try {
-    await sendOtpEmail(email, code, minutes)
+    await sendOtpEmail(email, code, minutes, otpType)
   }
   catch (error) {
     console.error('[webhook] OTP delivery failed:', (error as Error).message)

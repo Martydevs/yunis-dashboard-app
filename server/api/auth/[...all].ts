@@ -5,18 +5,20 @@ import { consumeOtpSend } from '../../lib/otp-throttle'
 /**
  * Same-origin proxy to Neon Managed Better Auth.
  * Only the endpoints the app uses are forwarded; everything else (social login,
- * organizations, admin, password reset, user updates, …) is rejected at this boundary.
+ * organizations, admin, user updates, …) is rejected at this boundary.
  */
 const ALLOWED: Record<string, readonly string[]> = {
   'sign-in/email': ['POST'],
   'sign-up/email': ['POST'],
   'email-otp/send-verification-otp': ['POST'],
+  'email-otp/reset-password': ['POST'],
   'sign-in/email-otp': ['POST'],
   'get-session': ['GET'],
   'sign-out': ['POST'],
 }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const OTP_RE = /^\d{6}$/
 const PASSWORD_MIN_LENGTH = 8
 const PASSWORD_MAX_LENGTH = 128
 const NAME_MAX_LENGTH = 120
@@ -98,12 +100,43 @@ export default defineEventHandler(async (event) => {
   if (path === 'email-otp/send-verification-otp') {
     const parsed = parseJsonObject(body)
     if (!parsed) return reject(400, 'Solicitud inválida.')
-    if (parsed.type !== 'sign-in') return reject(400, 'Solo se admite el código de inicio de sesión.')
+    if (parsed.type !== 'sign-in' && parsed.type !== 'forget-password') {
+      return reject(400, 'Tipo de código no disponible.')
+    }
     const email = normalizeEmail(parsed.email)
     if (!email) return reject(400, 'Escribe un correo válido.')
     if (!(await consumeOtpSend(email))) {
       return reject(429, 'Se solicitaron demasiados códigos para este correo. Intenta de nuevo más tarde.')
     }
+    body = JSON.stringify({ email, type: parsed.type })
+    rewrittenBody = true
+  }
+
+  if (path === 'email-otp/reset-password') {
+    const parsed = parseJsonObject(body)
+    if (!parsed) return reject(400, 'Solicitud inválida.')
+
+    const email = normalizeEmail(parsed.email)
+    if (!email) return reject(400, 'Escribe un correo válido.')
+
+    const otp = typeof parsed.otp === 'string' ? parsed.otp.trim() : ''
+    if (!OTP_RE.test(otp)) {
+      return reject(400, 'El código tiene 6 dígitos.')
+    }
+
+    const password = typeof parsed.password === 'string' ? parsed.password : ''
+    if (!password) {
+      return reject(400, 'Escribe una nueva contraseña.')
+    }
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      return reject(400, `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`, 'PASSWORD_TOO_SHORT')
+    }
+    if (password.length > PASSWORD_MAX_LENGTH) {
+      return reject(400, `La contraseña no puede superar ${PASSWORD_MAX_LENGTH} caracteres.`, 'PASSWORD_TOO_LONG')
+    }
+
+    body = JSON.stringify({ email, otp, password })
+    rewrittenBody = true
   }
 
   const headers = new Headers()

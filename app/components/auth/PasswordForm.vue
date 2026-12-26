@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { CircleAlert, MailCheck } from '@lucide/vue'
 
-const emit = defineEmits<{ signedIn: [] }>()
+const props = defineProps<{
+  initialEmail?: string
+  initialNotice?: string | null
+}>()
+
+const emit = defineEmits<{
+  signedIn: []
+  forgotPassword: [email: string]
+}>()
 
 type Mode = 'sign-in' | 'sign-up'
 type ErrorField = 'email' | 'password' | 'form' | null
@@ -17,16 +25,30 @@ const PASSWORD_MIN_LENGTH = 8
 const PASSWORD_MAX_LENGTH = 128
 
 const mode = shallowRef<Mode>('sign-in')
-const email = shallowRef('')
+const email = shallowRef(props.initialEmail?.trim() ?? '')
 const password = shallowRef('')
 const name = shallowRef('')
 const pending = shallowRef(false)
 const error = shallowRef<string | null>(null)
 const errorField = shallowRef<ErrorField>(null)
-const notice = shallowRef<string | null>(null)
+const notice = shallowRef<string | null>(props.initialNotice ?? null)
+const noticeKind = shallowRef<'info' | 'success'>(props.initialNotice ? 'success' : 'info')
 
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput')
 const passwordInput = useTemplateRef<HTMLInputElement>('passwordInput')
+
+watch(() => props.initialEmail, (value) => {
+  if (typeof value === 'string' && value.trim()) {
+    email.value = value.trim()
+  }
+})
+
+watch(() => props.initialNotice, (value) => {
+  if (value) {
+    notice.value = value
+    noticeKind.value = 'success'
+  }
+})
 
 const isSignUp = computed(() => mode.value === 'sign-up')
 const submitLabel = computed(() => (isSignUp.value ? 'Crear cuenta' : 'Entrar'))
@@ -140,6 +162,7 @@ async function submit() {
         return
       }
       if (data && 'token' in data && data.token === null) {
+        noticeKind.value = 'info'
         notice.value = 'Creamos tu cuenta. Revisa tu correo para verificarla o entra con un código por correo.'
         password.value = ''
         return
@@ -194,7 +217,12 @@ async function submit() {
       </button>
     </div>
 
-    <p v-if="notice" class="alert alert-info alert-soft mb-4" role="status">
+    <p
+      v-if="notice"
+      class="alert alert-soft mb-4"
+      :class="noticeKind === 'success' ? 'alert-success' : 'alert-info'"
+      role="status"
+    >
       <MailCheck aria-hidden="true" />{{ notice }}
     </p>
     <p v-if="error" id="password-error" class="alert alert-error alert-soft mb-4" role="alert">
@@ -240,6 +268,15 @@ async function submit() {
         <p v-if="isSignUp" id="password-hint" class="text-xs text-muted-content">
           Mínimo 8 caracteres.
         </p>
+        <button
+          v-else
+          type="button"
+          class="btn btn-link btn-sm self-end px-0 font-normal text-muted-content no-underline hover:text-primary"
+          :disabled="pending"
+          @click="emit('forgotPassword', email)"
+        >
+          ¿Olvidaste tu contraseña?
+        </button>
       </div>
 
       <label v-if="isSignUp" class="floating-label">
